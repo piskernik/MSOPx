@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
 using MSOPx.Core;
 using MSOPx.OpenProject;
 using MSProject = Microsoft.Office.Interop.MSProject;
@@ -139,6 +141,147 @@ namespace MSOPx.AddIn
             return moved;
         }
 
+        /// <summary>
+        /// Creates the rows as tasks, as a single undo step. Tasks are scheduled automatically. Where that
+        /// would move the dates of OpenProject, the task is scheduled manually instead.
+        /// </summary>
+        public ImportResult Import(ImportPlan import, IReadOnlyList<ImportRow> rows, string undoLabel)
+        {
+            MSProject.Application application = _project.Application;
+            MSProject.PjCalculation calculation = application.Calculation;
+            bool completed = false, changed = false;
+            int manual = 0, failedLinks = 0;
+            var tasks = new Dictionary<int, MSProject.Task>();
+            application.OpenUndoTransaction(undoLabel);
+            try
+            {
+                application.ScreenUpdating = false;
+                application.Calculation = MSProject.PjCalculation.pjManual;
+
+                // Project starts no automatically scheduled task before the start of the plan.
+                if (rows.Min(r => r.Start) is DateTime first)
+                {
+                    changed = true;
+                    _project.ProjectStart = At(first, DayStart);
+                }
+
+                var parents = new HashSet<int?>(rows.Select(r => r.WorkPackage.ParentId));
+                foreach (ImportRow row in rows)
+                {
+                    changed = true;
+                    tasks[row.WorkPackage.Id] = Create(row, parents.Contains(row.WorkPackage.Id));
+                }
+
+                foreach (ImportLink link in import.Links)
+                {
+                    if (tasks.TryGetValue(link.PredecessorId, out MSProject.Task predecessor)
+                        && tasks.TryGetValue(link.SuccessorId, out MSProject.Task successor))
+                    {
+                        try
+                        {
+                            // Minutes. Project accepts whole numbers only, no double.
+                            successor.TaskDependencies.Add(predecessor, MSProject.PjTaskLinkType.pjFinishToStart,
+                                (int)Math.Round(link.LagDays * _project.HoursPerDay * 60));
+                        }
+                        catch (COMException error)
+                        {
+                            // Project refuses links that are circular by way of a summary.
+                            Log.Write(error);
+                            failedLinks++;
+                        }
+                    }
+                }
+
+                Dictionary<int, ImportRow> byId = rows.ToDictionary(r => r.WorkPackage.Id);
+                IReadOnlyList<Guid> deviations;
+                while (true)
+                {
+                    application.CalculateProject();
+                    deviations = import.FindDeviations(Read());
+                    int before = manual;
+                    foreach (Guid guid in deviations)
+                    {
+                        MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[guid]];
+                        if (!Convert.ToBoolean(task.Manual))
+                        {
+                            ImportRow row = byId[int.Parse(task.GetField(_id), CultureInfo.InvariantCulture)];
+                            task.Manual = true;
+                            task.Start = StartOf(row);
+                            task.Finish = row.IsMilestone ? StartOf(row) : At(row.Finish.Value, DayEnd);
+                            manual++;
+                        }
+                    }
+
+                    if (manual == before)
+                    {
+                        break;
+                    }
+                }
+
+                foreach (ImportRow row in rows)
+                {
+                    if (!parents.Contains(row.WorkPackage.Id) && row.Start != null && row.WorkPackage.PercentageDone > 0)
+                    {
+                        tasks[row.WorkPackage.Id].PercentComplete = row.WorkPackage.PercentageDone.Value;
+                    }
+                }
+
+                application.CalculateProject();
+                deviations = import.FindDeviations(Read());
+                completed = true;
+                return new ImportResult(tasks.Count, manual, deviations.Count, failedLinks);
+            }
+            finally
+            {
+                application.Calculation = calculation;
+                application.ScreenUpdating = true;
+                application.CloseUndoTransaction();
+                if (changed && !completed)
+                {
+                    application.EditUndo();
+                }
+            }
+        }
+
+        private MSProject.Task Create(ImportRow row, bool isSummary)
+        {
+            MSProject.Task task = _project.Tasks.Add(row.Name);
+            task.Manual = false;
+            task.OutlineLevel = (short)row.Level;
+            if (!isSummary && row.IsMilestone)
+            {
+                task.Duration = 0;
+            }
+
+            if (!isSummary && row.Start != null)
+            {
+                task.Start = StartOf(row);
+                if (!row.IsMilestone)
+                {
+                    object minutes = _project.Application.DateDifference(
+                        StartOf(row), At(row.Finish.Value, DayEnd), (object)_project.Calendar);
+
+                    // Zero would turn work on a weekend into a milestone.
+                    task.Duration = Math.Max(Convert.ToInt32(minutes), 1);
+                }
+            }
+
+            var planTask = new PlanTask { Guid = Guid.Parse(task.Guid), IsSummary = isSummary };
+            task.SetField(_id, row.WorkPackage.Id.ToString(CultureInfo.InvariantCulture));
+            task.SetField(_state, SyncState.For(planTask, row.WorkPackage).ToString());
+            task.SetField(_status, row.WorkPackage.StatusName ?? "");
+            return task;
+        }
+
+        // As object: with the dynamic values of the interop types, calls would be bound at run time,
+        // which Project does not support.
+        private object DayStart => _project.DefaultStartTime;
+        private object DayEnd => _project.DefaultFinishTime;
+
+        private DateTime StartOf(ImportRow row) => At(row.Start.Value, DayStart);
+
+        private static DateTime At(DateTime day, object time) => day.Date + Convert.ToDateTime(time).TimeOfDay;
+
         private Dictionary<Guid, string> ReadDates()
         {
             var dates = new Dictionary<Guid, string>();
@@ -243,5 +386,26 @@ namespace MSOPx.AddIn
 
         private static double ToDouble(object value) =>
             value is string || value == null ? 0 : Convert.ToDouble(value, CultureInfo.InvariantCulture);
+    }
+
+    internal sealed class ImportResult
+    {
+        public ImportResult(int created, int manual, int deviating, int failedLinks)
+        {
+            Created = created;
+            Manual = manual;
+            Deviating = deviating;
+            FailedLinks = failedLinks;
+        }
+
+        public int Created { get; }
+
+        /// <summary>Tasks scheduled manually to keep their dates.</summary>
+        public int Manual { get; }
+
+        /// <summary>Tasks whose dates still differ from OpenProject.</summary>
+        public int Deviating { get; }
+
+        public int FailedLinks { get; }
     }
 }

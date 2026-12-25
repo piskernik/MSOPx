@@ -88,6 +88,10 @@ namespace MSOPx.Core
 
         public bool WritesToOpenProject =>
             Action == SyncAction.Create || Action == SyncAction.Update || Action == SyncAction.Conflict;
+
+        /// <summary>Marks the work package as linked without changing its content, as needed after an import.</summary>
+        public bool IsLinkOnly => Action == SyncAction.Update && Changes.All(c => c.Field == SyncField.MspGuid
+            || c.Field == SyncField.ScheduleManually || c.Field == SyncField.IgnoreNonWorkingDays);
     }
 
     public enum SyncField
@@ -99,6 +103,9 @@ namespace MSOPx.Core
         DueDate,
         ScheduleManually,
         IgnoreNonWorkingDays,
+
+        /// <summary>The work package does not carry the GUID of its task, for example after an import.</summary>
+        MspGuid,
     }
 
     /// <summary>One line of the preview. Values are culture-neutral.</summary>

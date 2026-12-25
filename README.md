@@ -4,11 +4,12 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 
 - **Send** tasks, outline, dates, milestones and relations to OpenProject
 - **Get** status and progress back into the plan
+- **Import** an existing OpenProject project once into an empty plan
 - Every change is shown in a preview before anything is written
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.9.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.10.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
 

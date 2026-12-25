@@ -29,6 +29,7 @@ namespace MSOPx.AddIn
         private bool _filling;
         private ProjectRef _project;
         private Dictionary<int, string> _typeNames = new Dictionary<int, string>();
+        private HashSet<int> _milestoneTypes = new HashSet<int>();
         private PlanSnapshot _plan;
         private RemoteSnapshot _remote;
 
@@ -66,6 +67,7 @@ namespace MSOPx.AddIn
         protected OpenProjectClient Client => _client;
         protected ProjectRef Project => _project;
         protected IReadOnlyDictionary<int, string> TypeNames => _typeNames;
+        protected ISet<int> MilestoneTypes => _milestoneTypes;
         protected RemoteSnapshot Remote => _remote;
 
         protected PlanSnapshot Plan
@@ -82,6 +84,9 @@ namespace MSOPx.AddIn
 
         /// <summary>Set while writing: closing then only cancels, so that the result stays visible.</summary>
         protected bool IsWriting { get; set; }
+
+        /// <summary>True while the program fills the table, false while the user edits it.</summary>
+        protected bool IsFilling => _filling;
 
         /// <summary>Forgets the last comparison.</summary>
         protected abstract void ClearChanges();
@@ -237,7 +242,18 @@ namespace MSOPx.AddIn
             }
 
             _project = new ProjectRef(_settings.ProjectId, guidField);
-            _typeNames = (await _client.GetTypesAsync(_settings.ProjectId, cancellation)).ToDictionary(t => t.Id, t => t.Name);
+            IReadOnlyList<TypeInfo> types = await _client.GetTypesAsync(_settings.ProjectId, cancellation);
+            _typeNames = types.ToDictionary(t => t.Id, t => t.Name);
+            _milestoneTypes = new HashSet<int>(types.Where(t => t.IsMilestone).Select(t => t.Id));
+            await ReadBothAsync(cancellation);
+            Stopwatch watch = Stopwatch.StartNew();
+            FillGrid(ShowChanges);
+            Log.Write($"Table: {_grid.Rows.Count} rows, {watch.ElapsedMilliseconds} ms");
+        }
+
+        /// <summary>Reads the plan and loads OpenProject.</summary>
+        protected async Task ReadBothAsync(CancellationToken cancellation)
+        {
             Stopwatch watch = Stopwatch.StartNew();
             _plan = _adapter.Read();
             Log.Write($"Plan: {_plan.Tasks.Count} tasks, {watch.ElapsedMilliseconds} ms");
@@ -245,9 +261,6 @@ namespace MSOPx.AddIn
                 .Select(d => d.Value.Date).DefaultIfEmpty(DateTime.Today).ToArray();
             _remote = await _client.LoadAsync(_project, dates.Min().AddYears(-1), dates.Max().AddYears(1), cancellation);
             Log.Write($"OpenProject: {_remote.WorkPackages.Count} work packages, {_remote.Relations.Count} relations");
-            watch.Restart();
-            FillGrid(ShowChanges);
-            Log.Write($"Table: {_grid.Rows.Count} rows, {watch.ElapsedMilliseconds} ms");
         }
 
         private void BuildLayout(bool selectable, IEnumerable<(string Name, int Weight)> columns, Button[] actions)
@@ -282,6 +295,8 @@ namespace MSOPx.AddIn
             buttons.Controls.AddRange(actions);
             buttons.Controls.Add(_close);
             var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(12) };
+            // Without it, a long message would widen the column and push the buttons out of the window.
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, Font.Height));
@@ -291,6 +306,19 @@ namespace MSOPx.AddIn
             table.Controls.Add(_progress);
             table.Controls.Add(buttons);
             Controls.Add(table);
+        }
+
+        /// <summary>Reports directly. <see cref="Progress{T}"/> would post and might arrive after the result.</summary>
+        protected sealed class UiProgress : IProgress<SendProgress>
+        {
+            private readonly Action<SendProgress> _action;
+
+            public UiProgress(Action<SendProgress> action)
+            {
+                _action = action;
+            }
+
+            public void Report(SendProgress value) => _action(value);
         }
     }
 }

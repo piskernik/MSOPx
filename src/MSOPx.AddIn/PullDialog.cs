@@ -50,7 +50,8 @@ namespace MSOPx.AddIn
                 line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus);
             }
 
-            Message = _items.Count == 0 ? Texts.Get("NothingToPull")
+            Message = _items.Count == 0
+                ? Texts.Get(PullDiff.HasLinkedTasks(Plan, Remote) ? "NothingToPull" : "NothingLinked")
                 : Texts.Format("PullFound", _items.Count) + Environment.NewLine + Texts.Get("ProgressMeaning");
         }
 

@@ -57,6 +57,7 @@ internal sealed class MemoryClient : IOpenProjectClient
         }
 
         wp.LockVersion++;
+        wp.MspGuid = SyncState.FormatGuid(taskGuid);
         return Apply(wp, desired, parentId);
     }
 

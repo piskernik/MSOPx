@@ -167,7 +167,12 @@ namespace MSOPx.Core
 
             SyncState? state = TaskLinker.StateOf(task);
             bool remoteUnchanged = state != null && state.Matches(wp);
-            IReadOnlyList<FieldChange> changes = Changes(desired, wp);
+            List<FieldChange> changes = Changes(desired, wp);
+            if (TaskLinker.GuidOf(wp) != task.Guid)
+            {
+                changes.Add(new FieldChange(SyncField.MspGuid, wp.MspGuid, SyncState.FormatGuid(task.Guid)));
+            }
+
             if (changes.Count == 0)
             {
                 if (!remoteUnchanged || task.WorkPackageIdText != wp.Id.ToString(CultureInfo.InvariantCulture))
@@ -183,7 +188,7 @@ namespace MSOPx.Core
             result.ItemList.Add(new SyncItem(action, task.Guid, wp.Id, wp.LockVersion, desired.Subject, changes));
         }
 
-        private static IReadOnlyList<FieldChange> Changes(DesiredWorkPackage desired, RemoteWorkPackage? wp)
+        private static List<FieldChange> Changes(DesiredWorkPackage desired, RemoteWorkPackage? wp)
         {
             var changes = new List<FieldChange>();
 

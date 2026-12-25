@@ -105,6 +105,7 @@ internal sealed class World
                 wp.LockVersion++;
             }
 
+            wp.MspGuid = SyncState.FormatGuid(guid);
             wp.Subject = desired.Subject;
             wp.TypeId = desired.TypeId;
             wp.ParentId = parentId;

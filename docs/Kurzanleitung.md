@@ -7,6 +7,8 @@ MSOPx gleicht einen Plan aus Microsoft Project mit einem Projekt in OpenProject 
 | **Senden** (Project → OpenProject) | Vorgänge, Gliederung, Termine, Meilensteine, Beziehungen |
 | **Holen** (OpenProject → Project) | Status und Fortschritt |
 
+**Der Plan wird in Project geführt.** Gibt es das Projekt schon in OpenProject, kannst du es einmal in einen leeren Plan importieren.
+
 Ressourcen, Kosten, Basispläne und Kalender überträgt MSOPx nicht.
 
 ## Voraussetzungen
@@ -43,6 +45,19 @@ An diesem Feld erkennt MSOPx, welches Arbeitspaket zu welchem Vorgang gehört.
 
 MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`. Verwendest du sie schon, wähle andere Nummern. Das Token liegt in der Windows-Anmeldeinformationsverwaltung, nicht im Plan.
 
+## Ein bestehendes Projekt importieren
+
+1. Lege in Project einen neuen, leeren Plan an und klicke auf **Holen**. Verbinde den Plan, falls nötig.
+2. MSOPx zeigt alle Arbeitspakete. Wähle aus, was in den Plan soll, und klicke auf **Importieren**. Übergeordnete und untergeordnete Zeilen werden zusammen aus- und abgewählt.
+3. Speichere den Plan.
+
+Übernommen werden Gliederung, Termine, Meilensteine, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nur zwei Dinge: Die Arbeitspakete bekommen die „MSP GUID“ und werden manuell geplant.
+
+- **Termine bleiben gleich.** Würde Project einen Vorgang verschieben, zum Beispiel vom Wochenende weg, wird er manuell geplant.
+- **Nicht vorausgewählt** sind Arbeitspakete ohne Termine und solche, die schon zu einem anderen Plan gehören. Übernimmst du Letztere, verliert der andere Plan die Zuordnung.
+- **Rückgängig:** Strg+Z entfernt die Vorgänge aus dem Plan. Die „MSP GUID“ bleibt in OpenProject stehen. Für einen neuen Versuch klicke auf **Alle auswählen**.
+- **Abgebrochen?** Speichere den Plan und klicke auf **Senden**, das vervollständigt die Verknüpfung.
+
 ## Senden
 
 1. **Vorschau** zeigt alle Änderungen, ohne etwas zu schreiben.
@@ -59,7 +74,7 @@ Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später
 
 ## Holen
 
-**Holen** zeigt Status und Fortschritt aus OpenProject. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
+**Holen** zeigt Status und Fortschritt aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. In einem Plan mit Vorgängen legt es keine neuen an. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
 
 Würden sich dadurch Termine verschieben, nimmt MSOPx die Übernahme zurück und wählt die betroffenen Zeilen ab.
 

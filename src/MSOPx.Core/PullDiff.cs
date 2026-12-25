@@ -26,6 +26,13 @@ namespace MSOPx.Core
     /// <summary>Compares the fields led by OpenProject: progress and status.</summary>
     public static class PullDiff
     {
+        /// <summary>False if there is nothing to compare, for example in a new plan.</summary>
+        public static bool HasLinkedTasks(PlanSnapshot plan, RemoteSnapshot remote)
+        {
+            var linker = new TaskLinker(plan, remote);
+            return plan.Tasks.Any(t => SyncDiff.IsSynced(t) && linker.Linked.ContainsKey(t.Guid));
+        }
+
         public static IReadOnlyList<PullItem> Compute(PlanSnapshot plan, RemoteSnapshot remote)
         {
             var linker = new TaskLinker(plan, remote);

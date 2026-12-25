@@ -207,18 +207,5 @@ namespace MSOPx.AddIn
             ? Enumerable.Empty<PreviewRow>()
             : Grid.SelectedRows.Cast<DataGridViewRow>().Select(l => l.Tag as PreviewRow)
                 .Where(r => r?.Item?.Action == SyncAction.RemoteMissing);
-
-        /// <summary>Reports directly. <see cref="Progress{T}"/> would post and might arrive after the result.</summary>
-        private sealed class UiProgress : IProgress<SendProgress>
-        {
-            private readonly Action<SendProgress> _action;
-
-            public UiProgress(Action<SendProgress> action)
-            {
-                _action = action;
-            }
-
-            public void Report(SendProgress value) => _action(value);
-        }
     }
 }

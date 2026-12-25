@@ -448,7 +448,7 @@
     <value>Get</value>
   </data>
   <data name="MSOPxPullButton_Tip" xml:space="preserve">
-    <value>Take over status and progress from OpenProject</value>
+    <value>Take over status and progress from OpenProject. In an empty plan, import the whole project</value>
   </data>
   <data name="PullTitle" xml:space="preserve">
     <value>Get from {0}</value>
@@ -488,5 +488,90 @@
   </data>
   <data name="ShowLog" xml:space="preserve">
     <value>Show log file</value>
+  </data>
+  <data name="NothingLinked" xml:space="preserve">
+    <value>No task in this plan is linked to a work package yet. "Get" only takes over status and progress of linked tasks, it does not create tasks.
+Send the tasks first. You can import an existing OpenProject project into an empty plan.</value>
+  </data>
+  <data name="ImportTitle" xml:space="preserve">
+    <value>Import from {0}</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Column_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Column_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Column_Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="Field_MspGuid" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="ImportFound" xml:space="preserve">
+    <value>{0} work packages, {1} of them selected. Nothing has been changed yet.</value>
+  </data>
+  <data name="ImportMeaning" xml:space="preserve">
+    <value>After the import Project leads names, outline, dates and relations. In OpenProject the work packages get the "MSP GUID" of their task and are scheduled manually.</value>
+  </data>
+  <data name="NothingToImport" xml:space="preserve">
+    <value>The OpenProject project contains no work packages.</value>
+  </data>
+  <data name="PlanNotEmpty" xml:space="preserve">
+    <value>Import works in an empty plan only. This plan already contains tasks.</value>
+  </data>
+  <data name="ImportUndoLabel" xml:space="preserve">
+    <value>MSOPx: Import from OpenProject</value>
+  </data>
+  <data name="Linking" xml:space="preserve">
+    <value>Linking work packages: {0} of {1}</value>
+  </data>
+  <data name="Imported" xml:space="preserve">
+    <value>{0} tasks imported.</value>
+  </data>
+  <data name="ImportedManually" xml:space="preserve">
+    <value>{0} of them are scheduled manually, because Project would have moved their dates.</value>
+  </data>
+  <data name="ImportDeviating" xml:space="preserve">
+    <value>The dates of {0} tasks differ from OpenProject, see "Preview".</value>
+  </data>
+  <data name="ImportLinksRefused" xml:space="preserve">
+    <value>Project refused {0} relations.</value>
+  </data>
+  <data name="ImportSave" xml:space="preserve">
+    <value>Please save the plan to keep the links.</value>
+  </data>
+  <data name="ImportNotLinked" xml:space="preserve">
+    <value>Not all work packages are marked in OpenProject yet. Please save the plan. "Send" completes this.</value>
+  </data>
+  <data name="Import_BelongsToPlan" xml:space="preserve">
+    <value>Already belongs to a plan, or an import was undone. Importing it takes it away from the other plan.</value>
+  </data>
+  <data name="Import_NoDates" xml:space="preserve">
+    <value>No dates. Project would use the start of the plan.</value>
+  </data>
+  <data name="Import_OneDateMissing" xml:space="preserve">
+    <value>One date is missing. The task gets a duration of one day.</value>
+  </data>
+  <data name="Import_TypeWillChange" xml:space="preserve">
+    <value>"Send" will change the type to the one chosen under "Connect".</value>
+  </data>
+  <data name="Import_ParentElsewhere" xml:space="preserve">
+    <value>The parent belongs to another project. "Send" would remove it.</value>
+  </data>
+  <data name="Import_RelationNotImported" xml:space="preserve">
+    <value>A relation other than "follows" is not imported.</value>
+  </data>
+  <data name="Import_ManualScheduling" xml:space="preserve">
+    <value>Is scheduled manually to keep its dates.</value>
+  </data>
+  <data name="Import_NameWillChange" xml:space="preserve">
+    <value>The name contains characters or spaces that Project does not take over. "Send" will change it.</value>
   </data>
 </root>

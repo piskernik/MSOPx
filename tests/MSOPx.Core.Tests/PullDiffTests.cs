@@ -27,6 +27,18 @@ public class PullDiffTests
     }
 
     [Fact]
+    public void Plan_without_linked_tasks_is_recognized()
+    {
+        Assert.False(PullDiff.HasLinkedTasks(_w.Plan, _w.Remote));
+        _w.Task("Task", 4, 5);
+        Assert.False(PullDiff.HasLinkedTasks(_w.Plan, _w.Remote));
+        _w.Send();
+        Assert.True(PullDiff.HasLinkedTasks(_w.Plan, _w.Remote));
+        _w.Remote.WorkPackages.Clear();
+        Assert.False(PullDiff.HasLinkedTasks(_w.Plan, _w.Remote));
+    }
+
+    [Fact]
     public void Progress_is_never_sent()
     {
         PlanTask task = _w.Task("Task", 4, 5);

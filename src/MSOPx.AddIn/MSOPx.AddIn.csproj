@@ -213,6 +213,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="ConnectionSettings.cs" />
+    <Compile Include="ImportDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Log.cs" />
     <Compile Include="MainRibbon.cs" />
     <Compile Include="ProjectAdapter.cs" />

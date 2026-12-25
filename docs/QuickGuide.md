@@ -7,6 +7,8 @@ MSOPx keeps a Microsoft Project plan in step with a project in OpenProject. It w
 | **Send** (Project → OpenProject) | Tasks, outline, dates, milestones, relations |
 | **Get** (OpenProject → Project) | Status and progress |
 
+**The plan is maintained in Project.** If the project already exists in OpenProject, you can import it once into an empty plan.
+
 MSOPx does not transfer resources, costs, baselines or calendars.
 
 ## Requirements
@@ -43,6 +45,19 @@ MSOPx uses this field to recognize which work package belongs to which task.
 
 MSOPx uses three text fields of each task, `Text28` to `Text30` by default. Choose other numbers if you already use these. The token is stored in Windows Credential Manager, not in the plan.
 
+## Import an existing project
+
+1. Create a new, empty plan in Project and click **Get**. Connect the plan if asked to.
+2. MSOPx shows all work packages. Choose what the plan should contain and click **Import**. Parents and children are selected and cleared together.
+3. Save the plan.
+
+The import takes over outline, dates, milestones, status, progress and relations of the type "follows". It changes only two things in OpenProject: the work packages get the "MSP GUID" and are scheduled manually.
+
+- **Dates stay the same.** If Project would move a task, for example off a weekend, the task is scheduled manually.
+- **Not selected by default** are work packages without dates and those that already belong to another plan. If you import the latter, the other plan loses them.
+- **Undo:** Ctrl+Z removes the tasks from the plan. The "MSP GUID" stays in OpenProject. To try again, click **Select all**.
+- **Cancelled?** Save the plan and click **Send**, which completes the links.
+
 ## Send
 
 1. **Preview** shows all changes without writing anything.
@@ -59,7 +74,7 @@ Large plans take several minutes. You can cancel at any time and send again late
 
 ## Get
 
-**Get** shows status and progress from OpenProject. **Take over** writes the selected rows to the plan, and **Ctrl+Z** undoes all of it in one step.
+**Get** shows status and progress from OpenProject for tasks you have already sent or imported. It creates no tasks in a plan that already has some. **Take over** writes the selected rows to the plan, and **Ctrl+Z** undoes all of it in one step.
 
 If this would move dates, MSOPx reverts the change and clears the rows that cause it.
 

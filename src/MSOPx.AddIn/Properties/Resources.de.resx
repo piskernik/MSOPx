@@ -448,7 +448,7 @@
     <value>Holen</value>
   </data>
   <data name="MSOPxPullButton_Tip" xml:space="preserve">
-    <value>Status und Fortschritt aus OpenProject übernehmen</value>
+    <value>Status und Fortschritt aus OpenProject übernehmen. In einen leeren Plan das ganze Projekt importieren</value>
   </data>
   <data name="PullTitle" xml:space="preserve">
     <value>Holen aus {0}</value>
@@ -488,5 +488,90 @@
   </data>
   <data name="ShowLog" xml:space="preserve">
     <value>Protokolldatei zeigen</value>
+  </data>
+  <data name="NothingLinked" xml:space="preserve">
+    <value>In diesem Plan ist noch kein Vorgang mit einem Arbeitspaket verknüpft. „Holen“ übernimmt nur Status und Fortschritt verknüpfter Vorgänge und legt keine Vorgänge an.
+Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in einen leeren Plan importieren.</value>
+  </data>
+  <data name="ImportTitle" xml:space="preserve">
+    <value>Importieren aus {0}</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Alle auswählen</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Importieren</value>
+  </data>
+  <data name="Column_Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Column_Start" xml:space="preserve">
+    <value>Anfang</value>
+  </data>
+  <data name="Column_Finish" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="Field_MspGuid" xml:space="preserve">
+    <value>Verknüpfung</value>
+  </data>
+  <data name="ImportFound" xml:space="preserve">
+    <value>{0} Arbeitspakete, davon {1} ausgewählt. Noch wurde nichts geändert.</value>
+  </data>
+  <data name="ImportMeaning" xml:space="preserve">
+    <value>Nach dem Import führt Project bei Namen, Gliederung, Terminen und Beziehungen. In OpenProject bekommen die Arbeitspakete die „MSP GUID“ ihres Vorgangs und werden manuell geplant.</value>
+  </data>
+  <data name="NothingToImport" xml:space="preserve">
+    <value>Das OpenProject-Projekt enthält keine Arbeitspakete.</value>
+  </data>
+  <data name="PlanNotEmpty" xml:space="preserve">
+    <value>Importieren geht nur in einen leeren Plan. Dieser Plan enthält schon Vorgänge.</value>
+  </data>
+  <data name="ImportUndoLabel" xml:space="preserve">
+    <value>MSOPx: Import aus OpenProject</value>
+  </data>
+  <data name="Linking" xml:space="preserve">
+    <value>Verknüpfe Arbeitspakete: {0} von {1}</value>
+  </data>
+  <data name="Imported" xml:space="preserve">
+    <value>{0} Vorgänge importiert.</value>
+  </data>
+  <data name="ImportedManually" xml:space="preserve">
+    <value>{0} davon sind manuell geplant, weil Project ihre Termine sonst verschoben hätte.</value>
+  </data>
+  <data name="ImportDeviating" xml:space="preserve">
+    <value>Bei {0} Vorgängen weichen die Termine von OpenProject ab, siehe „Vorschau“.</value>
+  </data>
+  <data name="ImportLinksRefused" xml:space="preserve">
+    <value>{0} Beziehungen hat Project abgelehnt.</value>
+  </data>
+  <data name="ImportSave" xml:space="preserve">
+    <value>Bitte den Plan speichern, damit die Verknüpfungen erhalten bleiben.</value>
+  </data>
+  <data name="ImportNotLinked" xml:space="preserve">
+    <value>In OpenProject sind noch nicht alle Arbeitspakete gekennzeichnet. Bitte den Plan speichern. „Senden“ holt das nach.</value>
+  </data>
+  <data name="Import_BelongsToPlan" xml:space="preserve">
+    <value>Gehört schon zu einem Plan, oder ein Import wurde rückgängig gemacht. Beim Importieren verliert der andere Plan die Zuordnung.</value>
+  </data>
+  <data name="Import_NoDates" xml:space="preserve">
+    <value>Ohne Termine. Project würde den Anfang des Plans einsetzen.</value>
+  </data>
+  <data name="Import_OneDateMissing" xml:space="preserve">
+    <value>Ein Termin fehlt. Der Vorgang dauert einen Tag.</value>
+  </data>
+  <data name="Import_TypeWillChange" xml:space="preserve">
+    <value>„Senden“ ändert den Typ auf den unter „Verbinden“ gewählten.</value>
+  </data>
+  <data name="Import_ParentElsewhere" xml:space="preserve">
+    <value>Das übergeordnete Arbeitspaket liegt in einem anderen Projekt. „Senden“ würde die Zuordnung entfernen.</value>
+  </data>
+  <data name="Import_RelationNotImported" xml:space="preserve">
+    <value>Eine andere Beziehung als „Nachfolger von“ wird nicht importiert.</value>
+  </data>
+  <data name="Import_ManualScheduling" xml:space="preserve">
+    <value>Wird manuell geplant, damit die Termine erhalten bleiben.</value>
+  </data>
+  <data name="Import_NameWillChange" xml:space="preserve">
+    <value>Der Name enthält Zeichen oder Leerzeichen, die nicht übernommen werden. „Senden“ ändert ihn.</value>
   </data>
 </root>

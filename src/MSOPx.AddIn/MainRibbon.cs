@@ -46,7 +46,9 @@ namespace MSOPx.AddIn
             (settings, token) => new SyncDialog(project, settings, token, canSend: true)));
 
         public void OnPullClick(Office.IRibbonControl control) => Run(project => Compare(project,
-            (settings, token) => new PullDialog(project, settings, token)));
+            (settings, token) => project.Tasks.Count == 0
+                ? new ImportDialog(project, settings, token)
+                : (CompareDialog)new PullDialog(project, settings, token)));
 
         private static bool Connect(MSProject.Project project)
         {
