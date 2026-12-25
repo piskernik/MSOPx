@@ -29,6 +29,7 @@ namespace MSOPx.AddIn
         private readonly NumericUpDown _idField = FieldNumber("FieldId");
         private readonly NumericUpDown _statusField = FieldNumber("FieldStatus");
         private readonly NumericUpDown _stateField = FieldNumber("FieldState");
+        private readonly NumericUpDown _spentField = new NumericUpDown { Name = "FieldSpent", Minimum = 0, Maximum = 20, Width = 60 };
         private readonly Label _message = new Label { Name = "Message", AutoSize = true };
         private readonly Button _ok = new Button { Name = "Ok", AutoSize = true, Enabled = false };
         private readonly Button _cancel = new Button { Name = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -49,6 +50,7 @@ namespace MSOPx.AddIn
             _idField.Value = fields.Id;
             _statusField.Value = fields.Status;
             _stateField.Value = fields.State;
+            _spentField.Value = _old?.Fields.Spent ?? 20;
 
             Text = "MSOPx – " + Texts.Get("ConnectTitle");
             Font = SystemFonts.MessageBoxFont;
@@ -136,6 +138,7 @@ namespace MSOPx.AddIn
             Row("FieldId", _idField);
             Row("FieldStatus", _statusField);
             Row("FieldState", _stateField);
+            Row("FieldSpent", _spentField);
             Wide(_message);
 
             var version = new LinkLabel { Name = "Log", AutoSize = true, Anchor = AnchorStyles.Left };
@@ -295,6 +298,7 @@ namespace MSOPx.AddIn
             var fields = new FieldNumbers
             {
                 Id = (int)_idField.Value, Status = (int)_statusField.Value, State = (int)_stateField.Value,
+                Spent = (int)_spentField.Value,
             };
             if (new[] { fields.Id, fields.Status, fields.State }.Distinct().Count() < 3)
             {
@@ -305,8 +309,8 @@ namespace MSOPx.AddIn
             var adapter = new ProjectAdapter(_project, fields);
             bool sameFields = _old != null && _old.Fields.Id == fields.Id && _old.Fields.Status == fields.Status
                 && _old.Fields.State == fields.State;
-            ISet<int> occupied = sameFields ? new HashSet<int>() : adapter.FindOccupiedFields();
-            if (occupied.Count > 0 && !Confirm(Texts.Format("FieldsOccupied", string.Join(", ", occupied.Select(n => "Text" + n)))))
+            ISet<string> occupied = adapter.FindOccupiedFields(!sameFields, _old?.Fields.Spent != fields.Spent);
+            if (occupied.Count > 0 && !Confirm(Texts.Format("FieldsOccupied", string.Join(", ", occupied))))
             {
                 _message.Text = Texts.Get("ChooseOtherFields");
                 return;
@@ -337,6 +341,7 @@ namespace MSOPx.AddIn
                 ProjectName = project.ToString(),
                 Types = new TypeMapping(types[0].Id, types[1].Id, types[2].Id),
                 Fields = fields,
+                Assignees = _old == null || otherTarget ? new Dictionary<Guid, int>() : _old.Assignees,
             }.Write(_project);
             DialogResult = DialogResult.OK;
         }

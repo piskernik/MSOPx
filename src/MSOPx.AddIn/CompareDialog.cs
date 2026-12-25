@@ -32,6 +32,7 @@ namespace MSOPx.AddIn
         private HashSet<int> _milestoneTypes = new HashSet<int>();
         private PlanSnapshot _plan;
         private RemoteSnapshot _remote;
+        private SyncOptions _options = new SyncOptions();
 
         /// <param name="selectable">Shows the check boxes.</param>
         /// <param name="columns">Name and relative width. Titles are the texts "Column_" plus name.</param>
@@ -69,6 +70,7 @@ namespace MSOPx.AddIn
         protected IReadOnlyDictionary<int, string> TypeNames => _typeNames;
         protected ISet<int> MilestoneTypes => _milestoneTypes;
         protected RemoteSnapshot Remote => _remote;
+        protected SyncOptions Options => _options;
 
         protected PlanSnapshot Plan
         {
@@ -229,6 +231,7 @@ namespace MSOPx.AddIn
 
             // The settings may be outdated: types and the custom field can change in OpenProject at any time.
             string guidField = null;
+            var options = new SyncOptions();
             foreach (int type in new[] { _settings.Types.TaskTypeId, _settings.Types.MilestoneTypeId, _settings.Types.SummaryTypeId }.Distinct())
             {
                 TypeCheck check = await _client.CheckTypeAsync(_settings.ProjectId, type, cancellation);
@@ -239,8 +242,16 @@ namespace MSOPx.AddIn
                 }
 
                 guidField = check.GuidField;
+                options.SendEffort &= check.CanWriteEffort;
+                options.CanWriteProgress &= check.CanWriteProgress;
             }
 
+            foreach (KeyValuePair<Guid, int> pair in _settings.Assignees)
+            {
+                options.Assignees[pair.Key] = pair.Value;
+            }
+
+            _options = options;
             _project = new ProjectRef(_settings.ProjectId, guidField);
             IReadOnlyList<TypeInfo> types = await _client.GetTypesAsync(_settings.ProjectId, cancellation);
             _typeNames = types.ToDictionary(t => t.Id, t => t.Name);
@@ -260,6 +271,19 @@ namespace MSOPx.AddIn
             DateTime[] dates = _plan.Tasks.SelectMany(t => new[] { t.Start, t.Finish }).Where(d => d != null)
                 .Select(d => d.Value.Date).DefaultIfEmpty(DateTime.Today).ToArray();
             _remote = await _client.LoadAsync(_project, dates.Min().AddYears(-1), dates.Max().AddYears(1), cancellation);
+            if (_options.Assignees.Count > 0)
+            {
+                try
+                {
+                    _remote.Assignees = (await _client.GetAssigneesAsync(_settings.ProjectId, cancellation)).ToList();
+                }
+                catch (OpenProjectException error) when (error.Kind == OpenProjectErrorKind.Permission
+                    || error.Kind == OpenProjectErrorKind.NotFound)
+                {
+                    // Everything else can still be compared. The rows concerned get a warning.
+                }
+            }
+
             Log.Write($"OpenProject: {_remote.WorkPackages.Count} work packages, {_remote.Relations.Count} relations");
         }
 

@@ -29,6 +29,15 @@ namespace MSOPx.Core
 
         public int PercentComplete { get; set; }
 
+        /// <summary>Planned work of all resources. Zero for a task without resources.</summary>
+        public double WorkMinutes { get; set; }
+
+        /// <summary>Content of the number field for spent time, null if no field is used.</summary>
+        public double? SpentHours { get; set; }
+
+        /// <summary>People and machines only, no material or cost resources. In the order of the plan.</summary>
+        public List<PlanAssignment> Assignments { get; } = new List<PlanAssignment>();
+
         /// <summary>Text30 by default.</summary>
         public string? WorkPackageIdText { get; set; }
 
@@ -37,6 +46,18 @@ namespace MSOPx.Core
 
         /// <summary>Text29 by default.</summary>
         public string? StatusText { get; set; }
+    }
+
+    public sealed class PlanAssignment
+    {
+        public PlanAssignment(Guid resourceGuid, double workMinutes)
+        {
+            ResourceGuid = resourceGuid;
+            WorkMinutes = workMinutes;
+        }
+
+        public Guid ResourceGuid { get; }
+        public double WorkMinutes { get; }
     }
 
     public enum LinkType

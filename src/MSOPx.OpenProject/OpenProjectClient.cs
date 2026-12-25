@@ -88,19 +88,29 @@ namespace MSOPx.OpenProject
                 .Select(p => new ErrorDetail(p.Name, (p.Value as JObject)?.Text("message") ?? "")).ToList()
                 ?? new List<ErrorDetail>();
 
+            bool canWriteEffort = (schema["estimatedTime"] as JObject)?.Bool("writable") == true;
+            bool canWriteProgress = (schema["percentageDone"] as JObject)?.Bool("writable") == true;
             JProperty? field = schema.Properties().FirstOrDefault(p =>
                 p.Name.StartsWith("customField", StringComparison.Ordinal)
                 && (p.Value as JObject)?.Text("name") == GuidFieldName);
             if (field == null)
             {
-                return new TypeCheck(GuidFieldState.Missing, null, blockers);
+                return new TypeCheck(GuidFieldState.Missing, null, blockers, canWriteEffort, canWriteProgress);
             }
 
             var definition = (JObject)field.Value;
             GuidFieldState state = definition.Text("type") != "String" ? GuidFieldState.WrongFormat
                 : !definition.Bool("writable") ? GuidFieldState.ReadOnly
                 : GuidFieldState.Ok;
-            return new TypeCheck(state, field.Name, blockers);
+            return new TypeCheck(state, field.Name, blockers, canWriteEffort, canWriteProgress);
+        }
+
+        public async Task<IReadOnlyList<RemotePrincipal>> GetAssigneesAsync(int projectId, CancellationToken cancellation = default)
+        {
+            List<JObject> principals = await _api.GetAllAsync($"/workspaces/{projectId}/available_assignees", cancellation)
+                .ConfigureAwait(false);
+            return principals.Select(p => new RemotePrincipal(p.Id(), p.Text("name") ?? "",
+                p.Text("_type") == "Group" ? "groups" : p.Text("_type") == "PlaceholderUser" ? "placeholder_users" : "users")).ToList();
         }
 
         public async Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
@@ -234,6 +244,23 @@ namespace MSOPx.OpenProject
                 }
             }
 
+            if (desired.EstimatedHours != null || desired.ClearsEffort)
+            {
+                // Seconds, because hundredths of an hour are always whole seconds.
+                body["estimatedTime"] = desired.EstimatedHours is decimal hours ? $"PT{Number((int)(hours * 3600))}S" : null;
+            }
+
+            if (desired.InitialPercentageDone != null)
+            {
+                body["percentageDone"] = desired.InitialPercentageDone;
+            }
+
+            if (desired.Assignee != null || desired.ClearsAssignee)
+            {
+                body["_links"]!["assignee"] = desired.Assignee == null ? new JObject { ["href"] = null }
+                    : Link(desired.Assignee.Kind, desired.Assignee.Id);
+            }
+
             return body;
         }
 
@@ -263,6 +290,9 @@ namespace MSOPx.OpenProject
                 Check("dueDate", wp.DueDate == desired.DueDate);
             }
 
+            Check("estimatedTime", wp.EstimatedHours == desired.EstimatedHours || (desired.EstimatedHours == null && !desired.ClearsEffort));
+            Check("assignee", wp.AssigneeId == desired.Assignee?.Id || (desired.Assignee == null && !desired.ClearsAssignee));
+
             return new WriteResult(wp, deviations);
         }
 
@@ -284,6 +314,10 @@ namespace MSOPx.OpenProject
                 MspGuid = json.Text(project.GuidField),
                 PercentageDone = json.Int("percentageDone"),
                 StatusName = json.LinkTitle("status"),
+                EstimatedHours = json.Hours("estimatedTime"),
+                SpentHours = json.Hours("spentTime"),
+                AssigneeId = json.LinkId("assignee"),
+                AssigneeName = json.LinkTitle("assignee"),
             };
         }
 

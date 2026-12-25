@@ -1,23 +1,28 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using MSOPx.Core;
 using MSProject = Microsoft.Office.Interop.MSProject;
 
 namespace MSOPx.AddIn
 {
-    /// <summary>Numbers of the custom text fields used by MSOPx, for example 30 for Text30.</summary>
+    /// <summary>Numbers of the custom fields used by MSOPx, for example 30 for Text30.</summary>
     internal sealed class FieldNumbers
     {
         public int Id = 30;
         public int Status = 29;
         public int State = 28;
+
+        /// <summary>Number field for spent time, 0 for none. Plans connected before version 0.11 have none.</summary>
+        public int Spent;
     }
 
     /// <summary>Connection of one plan, stored in its document properties. Never contains the token.</summary>
     internal sealed class ConnectionSettings
     {
         private const string Prefix = "MSOPx.";
+        private const string Resource = "Resource.";
         private const int StringProperty = 4; // msoPropertyTypeString
 
         public string Url;
@@ -25,6 +30,9 @@ namespace MSOPx.AddIn
         public string ProjectName;
         public TypeMapping Types;
         public FieldNumbers Fields = new FieldNumbers();
+
+        /// <summary>User, group or placeholder id by resource. One property each, their length is limited.</summary>
+        public Dictionary<Guid, int> Assignees = new Dictionary<Guid, int>();
 
         /// <summary>Null if the plan is not connected.</summary>
         public static ConnectionSettings Read(MSProject.Project project)
@@ -41,6 +49,15 @@ namespace MSOPx.AddIn
             }
 
             var defaults = new FieldNumbers();
+            var assignees = new Dictionary<Guid, int>();
+            foreach (string name in values.Keys.Where(k => k.StartsWith(Resource, StringComparison.Ordinal)))
+            {
+                if (Guid.TryParse(name.Substring(Resource.Length), out Guid guid) && Number(name, 0) > 0)
+                {
+                    assignees[guid] = Number(name, 0);
+                }
+            }
+
             return new ConnectionSettings
             {
                 Url = Text("Url"),
@@ -52,7 +69,9 @@ namespace MSOPx.AddIn
                     Id = Number("FieldId", defaults.Id),
                     Status = Number("FieldStatus", defaults.Status),
                     State = Number("FieldState", defaults.State),
+                    Spent = Number("FieldSpent", 0),
                 },
+                Assignees = assignees,
             };
         }
 
@@ -83,6 +102,19 @@ namespace MSOPx.AddIn
             Set("FieldId", Fields.Id);
             Set("FieldStatus", Fields.Status);
             Set("FieldState", Fields.State);
+            Set("FieldSpent", Fields.Spent);
+            foreach (KeyValuePair<Guid, int> pair in Assignees)
+            {
+                Set(Resource + pair.Key.ToString("D"), pair.Value);
+            }
+
+            foreach (string name in existing.Keys.Where(k => k.StartsWith(Resource, StringComparison.Ordinal)))
+            {
+                if (!Guid.TryParse(name.Substring(Resource.Length), out Guid guid) || !Assignees.ContainsKey(guid))
+                {
+                    properties[Prefix + name].Delete();
+                }
+            }
         }
 
         private static Dictionary<string, string> ReadAll(MSProject.Project project)

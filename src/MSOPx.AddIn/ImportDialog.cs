@@ -157,7 +157,7 @@ namespace MSOPx.AddIn
         {
             // Also after cancelling: the tasks exist now, and the sender stops by itself.
             await ReadBothAsync(CancellationToken.None);
-            SyncPlan sync = SyncDiff.Compute(Plan, Remote, Settings.Types);
+            SyncPlan sync = SyncDiff.Compute(Plan, Remote, Settings.Types, Options);
             SyncItem[] items = sync.Items.Where(i => i.IsLinkOnly).ToArray();
             Progress.Style = ProgressBarStyle.Blocks;
             var progress = new UiProgress(p =>

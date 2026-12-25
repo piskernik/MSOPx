@@ -212,7 +212,7 @@ public class ImportTests
     private static PlanTask Imported(PlanTask task, RemoteWorkPackage wp)
     {
         task.WorkPackageIdText = wp.Id.ToString();
-        task.SyncStateText = SyncState.For(task, wp).ToString();
+        task.SyncStateText = SyncState.For(task, wp, null).ToString();
         return task;
     }
 }

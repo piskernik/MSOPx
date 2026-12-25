@@ -59,7 +59,12 @@ internal sealed class World
         return link;
     }
 
-    public SyncPlan Diff() => SyncDiff.Compute(Plan, Remote, Types);
+    public SyncOptions Options { get; } = new();
+
+    public SyncPlan Diff() => SyncDiff.Compute(Plan, Remote, Types, Options);
+
+    /// <summary>The state as written up to version 0.10.</summary>
+    public static string OldState(PlanTask task) => string.Join("|", task.SyncStateText!.Split('|').Take(4)).Replace("v2|", "v1|");
 
     public RemoteWorkPackage Wp(PlanTask task) =>
         Remote.WorkPackages.Single(w => w.Id.ToString() == task.WorkPackageIdText);
@@ -110,6 +115,12 @@ internal sealed class World
             wp.TypeId = desired.TypeId;
             wp.ParentId = parentId;
             ApplySchedule(wp, desired);
+            ApplyEffort(wp, desired);
+            if (desired.Assignee != null || desired.ClearsAssignee)
+            {
+                wp.AssigneeId = desired.Assignee?.Id;
+            }
+
             if (parentId is int parent && ById(parent).ScheduleManually)
             {
                 ById(parent).ScheduleManually = false;
@@ -154,10 +165,29 @@ internal sealed class World
             PlanTask task = Plan.Tasks.Single(t => t.Guid == guid);
             RemoteWorkPackage wp = ById(ids[guid]);
             task.WorkPackageIdText = wp.Id.ToString();
-            task.SyncStateText = SyncState.For(task, wp).ToString();
+            task.SyncStateText = SyncState.For(task, wp, plan.Desired[guid]).ToString();
         }
 
         return plan;
+    }
+
+    /// <summary>With an effort OpenProject needs a progress. A changed effort keeps the work already done.</summary>
+    private static void ApplyEffort(RemoteWorkPackage wp, DesiredWorkPackage desired)
+    {
+        if (desired.ClearsEffort)
+        {
+            wp.EstimatedHours = null;
+        }
+        else if (desired.EstimatedHours is decimal hours && hours != wp.EstimatedHours)
+        {
+            if (wp.EstimatedHours is decimal old && wp.PercentageDone is int percent)
+            {
+                wp.PercentageDone = (int)Math.Min(100, Math.Round(old * percent / hours));
+            }
+
+            wp.PercentageDone ??= desired.InitialPercentageDone ?? 0;
+            wp.EstimatedHours = hours;
+        }
     }
 
     private void ApplySchedule(RemoteWorkPackage wp, DesiredWorkPackage desired)

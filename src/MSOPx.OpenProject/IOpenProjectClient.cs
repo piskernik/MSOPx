@@ -25,7 +25,10 @@ namespace MSOPx.OpenProject
         /// <summary>Checks whether MSOPx can create work packages of this type. Writes nothing.</summary>
         Task<TypeCheck> CheckTypeAsync(int projectId, int typeId, CancellationToken cancellation = default);
 
-        /// <summary>Loads everything the diff needs. Holidays are loaded for the given range only.</summary>
+        /// <summary>Users, groups and placeholders that can be assigned in the project.</summary>
+        Task<IReadOnlyList<RemotePrincipal>> GetAssigneesAsync(int projectId, CancellationToken cancellation = default);
+
+        /// <summary>Loads everything the diff needs except the assignees. Holidays are loaded for the given range only.</summary>
         Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
             CancellationToken cancellation = default);
 
@@ -123,11 +126,14 @@ namespace MSOPx.OpenProject
 
     public sealed class TypeCheck
     {
-        internal TypeCheck(GuidFieldState guidFieldState, string? guidField, IReadOnlyList<ErrorDetail> blockers)
+        internal TypeCheck(GuidFieldState guidFieldState, string? guidField, IReadOnlyList<ErrorDetail> blockers,
+            bool canWriteEffort, bool canWriteProgress)
         {
             GuidFieldState = guidFieldState;
             GuidField = guidField;
             Blockers = blockers;
+            CanWriteEffort = canWriteEffort;
+            CanWriteProgress = canWriteProgress;
         }
 
         public GuidFieldState GuidFieldState { get; }
@@ -137,6 +143,11 @@ namespace MSOPx.OpenProject
 
         /// <summary>What prevents creating a work package, for example required fields unknown to MSOPx.</summary>
         public IReadOnlyList<ErrorDetail> Blockers { get; }
+
+        public bool CanWriteEffort { get; }
+
+        /// <summary>False if OpenProject derives the progress from the status.</summary>
+        public bool CanWriteProgress { get; }
 
         public bool IsUsable => GuidFieldState == GuidFieldState.Ok && Blockers.Count == 0;
     }

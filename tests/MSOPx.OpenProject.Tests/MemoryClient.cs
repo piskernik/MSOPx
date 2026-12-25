@@ -103,6 +103,16 @@ internal sealed class MemoryClient : IOpenProjectClient
             wp.IgnoreNonWorkingDays = desired.IgnoreNonWorkingDays;
         }
 
+        if (desired.EstimatedHours != null || desired.ClearsEffort)
+        {
+            wp.EstimatedHours = desired.EstimatedHours;
+        }
+
+        if (desired.Assignee != null || desired.ClearsAssignee)
+        {
+            wp.AssigneeId = desired.Assignee?.Id;
+        }
+
         // Parents change with their children.
         foreach (int id in new[] { oldParent, parentId }.Where(p => p != null && oldParent != parentId).Select(p => p!.Value))
         {
@@ -118,6 +128,7 @@ internal sealed class MemoryClient : IOpenProjectClient
         Id = w.Id, LockVersion = w.LockVersion, Subject = w.Subject, TypeId = w.TypeId, ParentId = w.ParentId,
         StartDate = w.StartDate, DueDate = w.DueDate, ScheduleManually = w.ScheduleManually,
         IgnoreNonWorkingDays = w.IgnoreNonWorkingDays, MspGuid = w.MspGuid,
+        EstimatedHours = w.EstimatedHours, AssigneeId = w.AssigneeId,
     };
 
     public Task<ServerInfo> TestConnectionAsync(CancellationToken cancellation = default) => throw new NotSupportedException();
@@ -125,5 +136,6 @@ internal sealed class MemoryClient : IOpenProjectClient
     public Task<IReadOnlyList<TypeInfo>> GetTypesAsync(int projectId, CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<IReadOnlyList<StatusInfo>> GetStatusesAsync(CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<TypeCheck> CheckTypeAsync(int projectId, int typeId, CancellationToken cancellation = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<RemotePrincipal>> GetAssigneesAsync(int projectId, CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to, CancellationToken cancellation = default) => throw new NotSupportedException();
 }

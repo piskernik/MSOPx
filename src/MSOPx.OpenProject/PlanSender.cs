@@ -220,7 +220,8 @@ namespace MSOPx.OpenProject
             public List<Guid> Moved { get; } = new List<Guid>();
 
             public void StoreState(Guid guid, RemoteWorkPackage workPackage) =>
-                _owner._store.Store(guid, workPackage.Id, SyncState.For(_tasks[guid], workPackage).ToString());
+                _owner._store.Store(guid, workPackage.Id,
+                    SyncState.For(_tasks[guid], workPackage, _syncPlan.Desired[guid]).ToString());
 
             public async Task SendItemAsync(SendResult result, SyncItem item)
             {
@@ -351,6 +352,7 @@ namespace MSOPx.OpenProject
 
             private bool SameLeadingFields(RemoteWorkPackage before, RemoteWorkPackage now) =>
                 before.Subject == now.Subject && before.TypeId == now.TypeId && before.ParentId == now.ParentId
+                && before.EstimatedHours == now.EstimatedHours && before.AssigneeId == now.AssigneeId
                 && (_parents.Contains(now.Id) || (before.StartDate == now.StartDate && before.DueDate == now.DueDate));
         }
     }

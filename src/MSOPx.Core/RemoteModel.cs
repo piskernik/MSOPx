@@ -9,6 +9,9 @@ namespace MSOPx.Core
         public List<RemoteWorkPackage> WorkPackages { get; } = new List<RemoteWorkPackage>();
         public List<RemoteRelation> Relations { get; } = new List<RemoteRelation>();
         public WorkCalendar Calendar { get; set; } = new WorkCalendar();
+
+        /// <summary>Who can be assigned in the project. Null if unknown, then nobody is assigned.</summary>
+        public List<RemotePrincipal>? Assignees { get; set; }
     }
 
     public sealed class RemoteWorkPackage
@@ -31,6 +34,35 @@ namespace MSOPx.Core
 
         public int? PercentageDone { get; set; }
         public string? StatusName { get; set; }
+
+        /// <summary>Planned effort of the work package itself, without its children.</summary>
+        public decimal? EstimatedHours { get; set; }
+
+        /// <summary>Booked time including the children. Null if the user may not see it.</summary>
+        public decimal? SpentHours { get; set; }
+
+        public int? AssigneeId { get; set; }
+        public string? AssigneeName { get; set; }
+
+        /// <summary>OpenProject keeps hundredths of an hour.</summary>
+        public static decimal RoundHours(double hours) => Math.Round((decimal)hours, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>A user, group or placeholder. Their ids do not overlap.</summary>
+    public sealed class RemotePrincipal
+    {
+        public RemotePrincipal(int id, string name, string kind)
+        {
+            Id = id;
+            Name = name;
+            Kind = kind;
+        }
+
+        public int Id { get; }
+        public string Name { get; }
+
+        /// <summary>Name in API links: users, groups or placeholder_users.</summary>
+        public string Kind { get; }
     }
 
     public sealed class RemoteRelation

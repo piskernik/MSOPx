@@ -50,6 +50,9 @@ namespace MSOPx.AddIn
                 ? new ImportDialog(project, settings, token)
                 : (CompareDialog)new PullDialog(project, settings, token)));
 
+        public void OnResourcesClick(Office.IRibbonControl control) => Run(project => Compare(project,
+            (settings, token) => new ResourceDialog(project, settings, token)));
+
         private static bool Connect(MSProject.Project project)
         {
             using (var dialog = new ConnectDialog(project))
@@ -58,7 +61,7 @@ namespace MSOPx.AddIn
             }
         }
 
-        private static void Compare(MSProject.Project project, Func<ConnectionSettings, string, CompareDialog> create)
+        private static void Compare(MSProject.Project project, Func<ConnectionSettings, string, Form> create)
         {
             ConnectionSettings settings = ConnectionSettings.Read(project);
             string token = settings == null ? null : TokenStore.Read(settings.Url);
@@ -74,7 +77,7 @@ namespace MSOPx.AddIn
                 token = TokenStore.Read(settings.Url);
             }
 
-            using (CompareDialog dialog = create(settings, token))
+            using (Form dialog = create(settings, token))
             {
                 dialog.ShowDialog(new ProjectWindow());
             }

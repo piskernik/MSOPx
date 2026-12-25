@@ -106,6 +106,14 @@ namespace MSOPx.Core
 
         /// <summary>The work package does not carry the GUID of its task, for example after an import.</summary>
         MspGuid,
+
+        /// <summary>Hours.</summary>
+        EstimatedTime,
+
+        /// <summary>Only as a starting value together with the first effort.</summary>
+        PercentageDone,
+
+        Assignee,
     }
 
     /// <summary>One line of the preview. Values are culture-neutral.</summary>
@@ -150,6 +158,24 @@ namespace MSOPx.Core
         public bool ScheduleManually => true;
 
         public bool IgnoreNonWorkingDays { get; internal set; }
+
+        /// <summary>Planned effort. Null leaves it as it is, unless <see cref="ClearsEffort"/> is set.</summary>
+        public decimal? EstimatedHours { get; internal set; }
+
+        /// <summary>The effort was sent earlier and is gone from the plan.</summary>
+        public bool ClearsEffort { get; internal set; }
+
+        /// <summary>
+        /// Progress is led by OpenProject. But a work package with an effort needs one, and OpenProject would
+        /// set 0 %. So the first effort brings the value from the plan along.
+        /// </summary>
+        public int? InitialPercentageDone { get; internal set; }
+
+        /// <summary>Null leaves the assignee as it is, unless <see cref="ClearsAssignee"/> is set.</summary>
+        public RemotePrincipal? Assignee { get; internal set; }
+
+        /// <summary>The assignee was sent earlier and the task has no resource any more.</summary>
+        public bool ClearsAssignee { get; internal set; }
     }
 
     public enum RelationAction
@@ -210,6 +236,15 @@ namespace MSOPx.Core
 
         /// <summary>A relation created by MSOPx no longer has a link in the plan.</summary>
         StaleRelation,
+
+        /// <summary>OpenProject has room for one assignee. The resource with the most work was chosen.</summary>
+        SeveralResources,
+
+        /// <summary>No user is mapped to the resource. The assignee stays as it is.</summary>
+        ResourceNotMapped,
+
+        /// <summary>The mapped user cannot be assigned in this project. The assignee stays as it is.</summary>
+        AssigneeNotAvailable,
     }
 
     /// <summary>The user interface turns the code into a localized text.</summary>

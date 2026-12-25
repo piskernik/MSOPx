@@ -4,12 +4,12 @@ MSOPx gleicht einen Plan aus Microsoft Project mit einem Projekt in OpenProject 
 
 | Richtung | Inhalt |
 |---|---|
-| **Senden** (Project → OpenProject) | Vorgänge, Gliederung, Termine, Meilensteine, Beziehungen |
-| **Holen** (OpenProject → Project) | Status und Fortschritt |
+| **Senden** (Project → OpenProject) | Vorgänge, Gliederung, Termine, Meilensteine, Beziehungen, Aufwand, zugewiesene Person |
+| **Holen** (OpenProject → Project) | Status, Fortschritt, gebuchte Zeiten |
 
 **Der Plan wird in Project geführt.** Gibt es das Projekt schon in OpenProject, kannst du es einmal in einen leeren Plan importieren.
 
-Ressourcen, Kosten, Basispläne und Kalender überträgt MSOPx nicht.
+Kosten, Basispläne und Kalender überträgt MSOPx nicht.
 
 ## Voraussetzungen
 
@@ -43,7 +43,7 @@ An diesem Feld erkennt MSOPx, welches Arbeitspaket zu welchem Vorgang gehört.
 4. Wähle das Projekt und je einen Typ für Vorgänge, Meilensteine und Sammelvorgänge.
 5. Klicke auf **Verbinden** und speichere den Plan.
 
-MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`. Verwendest du sie schon, wähle andere Nummern. Das Token liegt in der Windows-Anmeldeinformationsverwaltung, nicht im Plan.
+MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`, und für gebuchte Zeiten das Zahlenfeld `Zahl20`. Verwendest du sie schon, wähle andere Nummern. Mit 0 beim Zahlenfeld holt MSOPx keine Zeiten. Das Token liegt in der Windows-Anmeldeinformationsverwaltung, nicht im Plan.
 
 ## Ein bestehendes Projekt importieren
 
@@ -72,16 +72,36 @@ Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später
 | In OpenProject nicht gefunden | Das Arbeitspaket wurde gelöscht oder verschoben. MSOPx sendet diese Zeile nicht. Markiere sie unter **Senden** und klicke auf **Verknüpfung lösen**, dann bietet MSOPx an, das Arbeitspaket neu anzulegen. |
 | Nicht in diesem Plan | Das Arbeitspaket hat keinen Vorgang mehr oder gehört zu einem anderen Plan. MSOPx ändert es nicht. |
 
+### Aufwand
+
+**Senden** überträgt die Arbeit (`Arbeit`) jedes Vorgangs als Aufwand. Vorgänge ohne Arbeit und Sammelvorgänge ändern den Aufwand in OpenProject nicht.
+
+OpenProject lässt bei geändertem Aufwand die schon geleisteten Stunden stehen und rechnet den Fortschritt neu aus: 50 % von 16 h werden bei 32 h zu 25 %. **Holen** kann danach also einen neuen Fortschritt anzeigen.
+
+### Ressourcen
+
+1. Klicke auf **Ressourcen** und wähle zu jeder Ressource den Benutzer in OpenProject. Bei gleichem Namen macht MSOPx einen Vorschlag, den du mit **Vorschläge übernehmen** einträgst.
+2. Klicke auf **Speichern** und speichere den Plan.
+
+Ab dann trägt **Senden** den Benutzer als zugewiesene Person ein.
+
+- OpenProject kennt nur eine zugewiesene Person. Bei mehreren Ressourcen zählt die mit der meisten Arbeit.
+- Hat diese Ressource keinen Benutzer, bleibt die Zuweisung in OpenProject unverändert.
+- Material- und Kostenressourcen sowie Ressourcen an Sammelvorgängen überträgt MSOPx nicht.
+- Zur Auswahl stehen nur Benutzer, die im Projekt zugewiesen werden dürfen.
+
 ## Holen
 
-**Holen** zeigt Status und Fortschritt aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. In einem Plan mit Vorgängen legt es keine neuen an. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
+**Holen** zeigt Status, Fortschritt und gebuchte Zeiten aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. In einem Plan mit Vorgängen legt es keine neuen an. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
 
 Würden sich dadurch Termine verschieben, nimmt MSOPx die Übernahme zurück und wählt die betroffenen Zeilen ab.
 
 OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der Dauer. Dieselbe Zahl kann also Unterschiedliches bedeuten.
 
+Gebuchte Zeiten stehen als Stunden im gewählten Zahlenfeld, bei übergeordneten Arbeitspaketen einschließlich der untergeordneten. Die Ist-Arbeit in Project ändert MSOPx nicht. Hast du den Plan mit einer Version vor 0.11 verbunden, öffne einmal **Verbinden** und wähle ein Zahlenfeld. Dein OpenProject-Konto muss die Zeiten sehen dürfen.
+
 ## Wenn etwas nicht klappt
 
 - **Anmeldung fehlgeschlagen:** Token abgelaufen oder falsch. Unter **Verbinden** ein neues eintragen.
 - **Feld „MSP GUID“ fehlt:** Das Feld ist für den gewählten Typ oder das Projekt nicht aktiviert.
-- **Protokoll:** Im Dialog **Verbinden** unten links auf **Protokolldatei zeigen** klicken. Die Datei enthält Zeiten, Anzahlen, Nummern von Arbeitspaketen und Fehlerarten, aber weder Token noch Serveradresse noch Vorgangsnamen.
+- **Protokoll:** Im Dialog **Verbinden** unten links auf **Protokolldatei zeigen** klicken. Die Datei enthält Zeiten, Anzahlen, Nummern von Arbeitspaketen und Fehlerarten, aber weder Token noch Serveradresse noch Namen von Vorgängen oder Personen.

@@ -227,6 +227,29 @@ public class PlanSenderTests
         Assert.Equal(SyncAction.Conflict, Assert.Single(Diff().Items).Action);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Effort_or_assignee_edited_after_the_preview_is_not_overwritten(bool effort)
+    {
+        PlanTask a = Add("A");
+        a.WorkMinutes = 480;
+        await Send();
+        Assert.False(Diff().HasChanges);
+        Assert.Empty(Diff().StateUpdates);
+        a.Name = "A2";
+        RemoteWorkPackage wp = _client.WorkPackages.Values.Single();
+        SendReport report = await Send(afterLoad: () =>
+        {
+            wp.EstimatedHours = effort ? 20 : wp.EstimatedHours;
+            wp.AssigneeId = effort ? null : 21;
+            wp.LockVersion++;
+        });
+
+        Assert.Equal(OpenProjectErrorKind.Conflict, report.Results[0].Error!.Kind);
+        Assert.Equal("A", wp.Subject);
+    }
+
     [Fact]
     public async Task Relations_need_both_ends()
     {

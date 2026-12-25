@@ -4,12 +4,12 @@ MSOPx keeps a Microsoft Project plan in step with a project in OpenProject. It w
 
 | Direction | Content |
 |---|---|
-| **Send** (Project → OpenProject) | Tasks, outline, dates, milestones, relations |
-| **Get** (OpenProject → Project) | Status and progress |
+| **Send** (Project → OpenProject) | Tasks, outline, dates, milestones, relations, work, assignee |
+| **Get** (OpenProject → Project) | Status, progress, spent time |
 
 **The plan is maintained in Project.** If the project already exists in OpenProject, you can import it once into an empty plan.
 
-MSOPx does not transfer resources, costs, baselines or calendars.
+MSOPx does not transfer costs, baselines or calendars.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ MSOPx uses this field to recognize which work package belongs to which task.
 4. Choose the project and one type each for tasks, milestones and summary tasks.
 5. Click **Connect** and save the plan.
 
-MSOPx uses three text fields of each task, `Text28` to `Text30` by default. Choose other numbers if you already use these. The token is stored in Windows Credential Manager, not in the plan.
+MSOPx uses three text fields of each task, `Text28` to `Text30` by default, and the number field `Number20` for spent time. Choose other numbers if you already use these. With 0 for the number field, MSOPx gets no spent time. The token is stored in Windows Credential Manager, not in the plan.
 
 ## Import an existing project
 
@@ -72,16 +72,36 @@ Large plans take several minutes. You can cancel at any time and send again late
 | Not found in OpenProject | The work package was deleted or moved. MSOPx does not send this row. Select it under **Send** and click **Remove link**, then MSOPx offers to create the work package again. |
 | Not in this plan | The work package has no task any more or belongs to another plan. MSOPx does not change it. |
 
+### Work
+
+**Send** transfers the `Work` of each task. Tasks without work and summary tasks do not change the work in OpenProject.
+
+When the work changes, OpenProject keeps the hours already done and recalculates the progress: 50 % of 16 h becomes 25 % of 32 h. **Get** may therefore show a new progress afterwards.
+
+### Resources
+
+1. Click **Resources** and choose the user in OpenProject for each resource. If the names are equal, MSOPx makes a suggestion that you can enter with **Use suggestions**.
+2. Click **Save** and save the plan.
+
+From then on, **Send** sets the user as assignee.
+
+- OpenProject has one assignee per work package. If a task has several resources, the one with the most work counts.
+- If no user is chosen for that resource, the assignee in OpenProject stays as it is.
+- MSOPx does not transfer material and cost resources, nor resources of summary tasks.
+- You can only choose users who may be assigned in the project.
+
 ## Get
 
-**Get** shows status and progress from OpenProject for tasks you have already sent or imported. It creates no tasks in a plan that already has some. **Take over** writes the selected rows to the plan, and **Ctrl+Z** undoes all of it in one step.
+**Get** shows status, progress and spent time from OpenProject for tasks you have already sent or imported. It creates no tasks in a plan that already has some. **Take over** writes the selected rows to the plan, and **Ctrl+Z** undoes all of it in one step.
 
 If this would move dates, MSOPx reverts the change and clears the rows that cause it.
 
 OpenProject calculates progress from work or status, Project from duration. The same number can therefore mean different things.
 
+Spent time is stored as hours in the chosen number field. For parents it includes the children. MSOPx does not change the actual work in Project. If you connected the plan with a version before 0.11, open **Connect** once and choose a number field. Your OpenProject account must be allowed to see spent time.
+
 ## Troubleshooting
 
 - **Sign-in failed:** The token is wrong or has expired. Enter a new one under **Connect**.
 - **Field "MSP GUID" is missing:** The field is not active for the chosen type or project.
-- **Log:** In the **Connect** dialog, click **Show log file** at the bottom left. The file contains times, counts, work package numbers and kinds of errors, but no token, server address or task names.
+- **Log:** In the **Connect** dialog, click **Show log file** at the bottom left. The file contains times, counts, work package numbers and kinds of errors, but no token, server address or names of tasks or people.

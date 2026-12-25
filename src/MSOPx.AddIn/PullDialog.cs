@@ -7,7 +7,7 @@ using MSProject = Microsoft.Office.Interop.MSProject;
 
 namespace MSOPx.AddIn
 {
-    /// <summary>Shows status and progress from OpenProject and takes over the selected rows.</summary>
+    /// <summary>Shows status, progress and spent time from OpenProject and takes over the selected rows.</summary>
     internal sealed class PullDialog : CompareDialog
     {
         private readonly Button _apply;
@@ -46,8 +46,8 @@ namespace MSOPx.AddIn
             {
                 DataGridViewRow line = AddRow(item, true);
                 line.Cells["Task"].Value = names[item.TaskGuid];
-                line.Cells["InPlan"].Value = Describe(item, item.OldPercent, item.OldStatus);
-                line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus);
+                line.Cells["InPlan"].Value = Describe(item, item.OldPercent, item.OldStatus, item.OldSpentHours);
+                line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus, item.NewSpentHours);
             }
 
             Message = _items.Count == 0
@@ -55,7 +55,7 @@ namespace MSOPx.AddIn
                 : Texts.Format("PullFound", _items.Count) + Environment.NewLine + Texts.Get("ProgressMeaning");
         }
 
-        private static string Describe(PullItem item, int percent, string status)
+        private static string Describe(PullItem item, int percent, string status, double? spent)
         {
             var lines = new List<string>();
             if (item.OldPercent != item.NewPercent)
@@ -66,6 +66,11 @@ namespace MSOPx.AddIn
             if ((item.OldStatus ?? "") != (item.NewStatus ?? ""))
             {
                 lines.Add(Texts.Format("StatusValue", string.IsNullOrEmpty(status) ? "–" : status));
+            }
+
+            if (item.OldSpentHours != item.NewSpentHours)
+            {
+                lines.Add(Texts.Get("SpentTime") + ": " + Texts.Format("Hours", spent));
             }
 
             return Lines(lines);

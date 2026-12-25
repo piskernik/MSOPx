@@ -574,4 +574,70 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   <data name="Import_NameWillChange" xml:space="preserve">
     <value>The name contains characters or spaces that Project does not take over. "Send" will change it.</value>
   </data>
+  <data name="Field_EstimatedTime" xml:space="preserve">
+    <value>Work</value>
+  </data>
+  <data name="Field_PercentageDone" xml:space="preserve">
+    <value>Progress (starting value)</value>
+  </data>
+  <data name="Field_Assignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="Hours" xml:space="preserve">
+    <value>{0:0.##} h</value>
+  </data>
+  <data name="SpentTime" xml:space="preserve">
+    <value>Spent time</value>
+  </data>
+  <data name="FieldSpent" xml:space="preserve">
+    <value>Number field for spent time (0 = none)</value>
+  </data>
+  <data name="NumberNotStored" xml:space="preserve">
+    <value>Project did not accept the spent time in the chosen number field. Nothing was taken over.</value>
+  </data>
+  <data name="Warning_SeveralResources" xml:space="preserve">
+    <value>OpenProject has one assignee per work package. The resource with the most work counts.</value>
+  </data>
+  <data name="Warning_ResourceNotMapped" xml:space="preserve">
+    <value>No user is chosen for the resource. The assignee in OpenProject stays as it is.</value>
+  </data>
+  <data name="Warning_AssigneeNotAvailable" xml:space="preserve">
+    <value>The chosen user cannot be assigned in this project. The assignee in OpenProject stays as it is.</value>
+  </data>
+  <data name="MSOPxResourcesButton" xml:space="preserve">
+    <value>Resources</value>
+  </data>
+  <data name="MSOPxResourcesButton_Tip" xml:space="preserve">
+    <value>Choose which user in OpenProject belongs to each resource</value>
+  </data>
+  <data name="ResourcesTitle" xml:space="preserve">
+    <value>Resources for {0}</value>
+  </data>
+  <data name="Column_Resource" xml:space="preserve">
+    <value>Resource in Project</value>
+  </data>
+  <data name="Column_User" xml:space="preserve">
+    <value>User in OpenProject</value>
+  </data>
+  <data name="Column_Suggestion" xml:space="preserve">
+    <value>Suggestion (same name)</value>
+  </data>
+  <data name="UseSuggestions" xml:space="preserve">
+    <value>Use suggestions</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="NotMapped" xml:space="preserve">
+    <value>(not mapped)</value>
+  </data>
+  <data name="NotAvailable" xml:space="preserve">
+    <value>#{0} (cannot be assigned)</value>
+  </data>
+  <data name="ResourcesHint" xml:space="preserve">
+    <value>"Send" sets the chosen user as assignee. Resources without a user change nothing in OpenProject. Save the plan afterwards.</value>
+  </data>
+  <data name="NoResources" xml:space="preserve">
+    <value>The plan has no work resources.</value>
+  </data>
 </root>

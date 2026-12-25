@@ -7,13 +7,15 @@ namespace MSOPx.Core
     /// <summary>Changes to take over from OpenProject into the plan.</summary>
     public sealed class PullItem
     {
-        internal PullItem(PlanTask task, int newPercent, string? newStatus)
+        internal PullItem(PlanTask task, int newPercent, string? newStatus, double? newSpentHours)
         {
             TaskGuid = task.Guid;
             OldPercent = task.PercentComplete;
             NewPercent = newPercent;
             OldStatus = task.StatusText;
             NewStatus = newStatus;
+            OldSpentHours = task.SpentHours;
+            NewSpentHours = newSpentHours;
         }
 
         public Guid TaskGuid { get; }
@@ -21,9 +23,15 @@ namespace MSOPx.Core
         public int NewPercent { get; }
         public string? OldStatus { get; }
         public string? NewStatus { get; }
+
+        /// <summary>Null if the plan has no field for it.</summary>
+        public double? OldSpentHours { get; }
+
+        /// <summary>Equal to <see cref="OldSpentHours"/> if there is nothing to take over.</summary>
+        public double? NewSpentHours { get; }
     }
 
-    /// <summary>Compares the fields led by OpenProject: progress and status.</summary>
+    /// <summary>Compares the fields led by OpenProject: progress, status and spent time.</summary>
     public static class PullDiff
     {
         /// <summary>False if there is nothing to compare, for example in a new plan.</summary>
@@ -46,9 +54,13 @@ namespace MSOPx.Core
 
                 // Setting the progress of a summary would change all of its children.
                 int percent = task.IsSummary ? task.PercentComplete : wp.PercentageDone ?? task.PercentComplete;
-                if (percent != task.PercentComplete || (wp.StatusName ?? "") != (task.StatusText ?? ""))
+
+                // For summaries OpenProject includes the time of the children.
+                double? spent = task.SpentHours is double old && wp.SpentHours is decimal booked
+                    && RemoteWorkPackage.RoundHours(old) != booked ? (double)booked : task.SpentHours;
+                if (percent != task.PercentComplete || spent != task.SpentHours || (wp.StatusName ?? "") != (task.StatusText ?? ""))
                 {
-                    items.Add(new PullItem(task, percent, wp.StatusName));
+                    items.Add(new PullItem(task, percent, wp.StatusName, spent));
                 }
             }
 

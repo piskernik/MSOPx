@@ -20,15 +20,17 @@ namespace MSOPx.AddIn
         private readonly MSProject.PjField _id;
         private readonly MSProject.PjField _status;
         private readonly MSProject.PjField _state;
+        private readonly MSProject.PjField? _spent;
         private readonly Dictionary<Guid, int> _uniqueIds = new Dictionary<Guid, int>();
 
         public ProjectAdapter(MSProject.Project project, FieldNumbers numbers)
         {
             _project = project;
             _numbers = numbers;
-            _id = TextField(numbers.Id);
-            _status = TextField(numbers.Status);
-            _state = TextField(numbers.State);
+            _id = Field("Text", numbers.Id);
+            _status = Field("Text", numbers.Status);
+            _state = Field("Text", numbers.State);
+            _spent = numbers.Spent == 0 ? (MSProject.PjField?)null : Field("Number", numbers.Spent);
         }
 
         public PlanSnapshot Read()
@@ -42,7 +44,7 @@ namespace MSOPx.AddIn
 
                 // The top level hangs below the project summary task, which is not part of the plan.
                 MSProject.Task parent = task.OutlineParent;
-                plan.Tasks.Add(new PlanTask
+                var planTask = new PlanTask
                 {
                     Guid = guid,
                     ParentGuid = parent == null || parent.UniqueID == 0 ? (Guid?)null : Guid.Parse(parent.Guid),
@@ -59,7 +61,18 @@ namespace MSOPx.AddIn
                     WorkPackageIdText = task.GetField(_id),
                     SyncStateText = task.GetField(_state),
                     StatusText = task.GetField(_status),
-                });
+                    WorkMinutes = ToDouble(task.Work),
+                    SpentHours = _spent == null ? (double?)null : ReadNumber(task, _spent.Value),
+                };
+                plan.Tasks.Add(planTask);
+                foreach (MSProject.Assignment assignment in task.Assignments)
+                {
+                    if (assignment.ResourceType == MSProject.PjResourceTypes.pjResourceTypeWork
+                        && Guid.TryParse(assignment.ResourceGuid, out Guid resource) && resource != Guid.Empty)
+                    {
+                        planTask.Assignments.Add(new PlanAssignment(resource, ToDouble(assignment.Work)));
+                    }
+                }
 
                 foreach (MSProject.TaskDependency dependency in task.TaskDependencies)
                 {
@@ -73,6 +86,12 @@ namespace MSOPx.AddIn
 
             return plan;
         }
+
+        /// <summary>People and machines of the plan. Blank rows are null.</summary>
+        public static IReadOnlyList<KeyValuePair<Guid, string>> ReadResources(MSProject.Project project) =>
+            project.Resources.Cast<MSProject.Resource>()
+                .Where(r => r != null && r.Type == MSProject.PjResourceTypes.pjResourceTypeWork)
+                .Select(r => new KeyValuePair<Guid, string>(Guid.Parse(r.Guid), r.Name ?? "")).ToList();
 
         public void Store(Guid taskGuid, int workPackageId, string syncState)
         {
@@ -90,7 +109,7 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>
-        /// Takes over progress and status as a single undo step. If that moves any dates, everything is undone
+        /// Takes over progress, status and spent time as a single undo step. If that moves any dates, everything is undone
         /// and the moved tasks are returned: dates are led by Project and must not change here.
         /// </summary>
         public ISet<Guid> Apply(IEnumerable<PullItem> items, string undoLabel)
@@ -115,6 +134,12 @@ namespace MSOPx.AddIn
                     {
                         task.SetField(_status, item.NewStatus ?? "");
                         changed = true;
+                    }
+
+                    if (item.NewSpentHours is double hours && item.NewSpentHours != item.OldSpentHours)
+                    {
+                        changed = true;
+                        WriteNumber(task, _spent.Value, hours);
                     }
                 }
 
@@ -268,8 +293,13 @@ namespace MSOPx.AddIn
 
             var planTask = new PlanTask { Guid = Guid.Parse(task.Guid), IsSummary = isSummary };
             task.SetField(_id, row.WorkPackage.Id.ToString(CultureInfo.InvariantCulture));
-            task.SetField(_state, SyncState.For(planTask, row.WorkPackage).ToString());
+            task.SetField(_state, SyncState.For(planTask, row.WorkPackage, null).ToString());
             task.SetField(_status, row.WorkPackage.StatusName ?? "");
+            if (_spent != null && row.WorkPackage.SpentHours > 0)
+            {
+                WriteNumber(task, _spent.Value, (double)row.WorkPackage.SpentHours.Value);
+            }
+
             return task;
         }
 
@@ -294,10 +324,25 @@ namespace MSOPx.AddIn
             return dates;
         }
 
-        /// <summary>Numbers of the chosen text fields that already hold content not written by MSOPx.</summary>
-        public ISet<int> FindOccupiedFields()
+        /// <summary>Names of the chosen fields that already hold content not written by MSOPx.</summary>
+        public ISet<string> FindOccupiedFields(bool checkTexts, bool checkNumber)
         {
-            var occupied = new SortedSet<int>();
+            var occupied = new SortedSet<string>();
+            if (checkNumber && _spent != null)
+            {
+                // A calculated field looks empty at times, but cannot be written.
+                if (!string.IsNullOrEmpty(_project.Application.CustomFieldGetFormula((MSProject.PjCustomField)_spent.Value))
+                    || Tasks().Any(t => ReadNumber(t, _spent.Value) != 0))
+                {
+                    occupied.Add("Number" + _numbers.Spent);
+                }
+            }
+
+            if (!checkTexts)
+            {
+                return occupied;
+            }
+
             foreach (MSProject.Task task in Tasks())
             {
                 string state = task.GetField(_state);
@@ -310,7 +355,7 @@ namespace MSOPx.AddIn
                 {
                     if (!string.IsNullOrEmpty(task.GetField(field)))
                     {
-                        occupied.Add(number);
+                        occupied.Add("Text" + number);
                     }
                 }
 
@@ -381,8 +426,21 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>By enum name, because the field names shown in Project depend on its language.</summary>
-        private static MSProject.PjField TextField(int number) => (MSProject.PjField)Enum.Parse(
-            typeof(MSProject.PjField), "pjTaskText" + number.ToString(CultureInfo.InvariantCulture));
+        private static MSProject.PjField Field(string kind, int number) => (MSProject.PjField)Enum.Parse(
+            typeof(MSProject.PjField), "pjTask" + kind + number.ToString(CultureInfo.InvariantCulture));
+
+        /// <summary>Project takes and returns field contents as text in the format of Windows.</summary>
+        private static double ReadNumber(MSProject.Task task, MSProject.PjField field) =>
+            double.TryParse(task.GetField(field), NumberStyles.Number, CultureInfo.CurrentCulture, out double value) ? value : 0;
+
+        private static void WriteNumber(MSProject.Task task, MSProject.PjField field, double value)
+        {
+            task.SetField(field, value.ToString("0.##", CultureInfo.CurrentCulture));
+            if (Math.Abs(ReadNumber(task, field) - value) > 0.005)
+            {
+                throw new InvalidOperationException(Texts.Get("NumberNotStored"));
+            }
+        }
 
         private static double ToDouble(object value) =>
             value is string || value == null ? 0 : Convert.ToDouble(value, CultureInfo.InvariantCulture);

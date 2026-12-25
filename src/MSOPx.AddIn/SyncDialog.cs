@@ -18,6 +18,7 @@ namespace MSOPx.AddIn
         private readonly Button _unlink;
         private readonly Button _send;
         private SyncPlan _syncPlan;
+        private Dictionary<int, string> _userNames = new Dictionary<int, string>();
 
         public SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, bool canSend)
             : this(project, settings, token, canSend,
@@ -53,7 +54,14 @@ namespace MSOPx.AddIn
 
         protected override void ShowChanges()
         {
-            _syncPlan = SyncDiff.Compute(Plan, Remote, Settings.Types);
+            _syncPlan = SyncDiff.Compute(Plan, Remote, Settings.Types, Options);
+            _userNames = Remote.WorkPackages.Where(w => w.AssigneeId != null).GroupBy(w => w.AssigneeId.Value)
+                .ToDictionary(g => g.Key, g => g.First().AssigneeName);
+            foreach (RemotePrincipal user in Remote.Assignees ?? new List<RemotePrincipal>())
+            {
+                _userNames[user.Id] = user.Name;
+            }
+
             IReadOnlyList<PreviewRow> rows = Preview.Build(Plan, _syncPlan);
             Grid.Rows.Clear();
             Grid.Columns["Result"].Visible = false;
@@ -95,7 +103,8 @@ namespace MSOPx.AddIn
             }
 
             return item.Action != SyncAction.Create || change.Field == SyncField.Type || change.Field == SyncField.StartDate
-                || change.Field == SyncField.DueDate || (change.Field == SyncField.Parent && NewParent(item) != null);
+                || change.Field == SyncField.DueDate || change.Field == SyncField.EstimatedTime
+                || change.Field == SyncField.PercentageDone || change.Field == SyncField.Assignee || (change.Field == SyncField.Parent && NewParent(item) != null);
         }
 
         /// <summary>Name of the parent in the plan, null at the top level.</summary>
@@ -120,7 +129,7 @@ namespace MSOPx.AddIn
         private string FieldText(SyncItem item, FieldChange change, string value)
         {
             bool isDate = change.Field == SyncField.DueDate && _syncPlan.Desired[item.TaskGuid.Value].IsMilestone;
-            return Texts.Get(isDate ? "Field_Date" : "Field_" + change.Field) + ": " + Texts.Value(change.Field, value, TypeNames);
+            return Texts.Get(isDate ? "Field_Date" : "Field_" + change.Field) + ": " + Texts.Value(change.Field, value, TypeNames, _userNames);
         }
 
         private async Task SendAsync(CancellationToken cancellation)

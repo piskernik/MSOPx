@@ -1,5 +1,7 @@
 using System;
 using System.Globalization;
+using System.Xml;
+using MSOPx.Core;
 using Newtonsoft.Json.Linq;
 
 namespace MSOPx.OpenProject
@@ -30,6 +32,20 @@ namespace MSOPx.OpenProject
 
             return DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None,
                 out DateTime date) ? date : throw ApiConnection.Unexpected($"'{name}' is not a date.");
+        }
+
+        /// <summary>An ISO 8601 duration such as P1DT8H, in hours as OpenProject shows them.</summary>
+        public static decimal? Hours(this JObject json, string name)
+        {
+            string? text = json.Text(name);
+            try
+            {
+                return text == null ? (decimal?)null : RemoteWorkPackage.RoundHours(XmlConvert.ToTimeSpan(text).TotalHours);
+            }
+            catch (Exception e) when (e is FormatException || e is OverflowException)
+            {
+                throw ApiConnection.Unexpected($"'{name}' is not a duration.");
+            }
         }
 
         public static int Id(this JObject json) =>

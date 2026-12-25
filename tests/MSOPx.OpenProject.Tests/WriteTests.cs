@@ -80,6 +80,52 @@ public class WriteTests
         Assert.Equal(7, (int)server.Calls[0].Body!["lockVersion"]!);
     }
 
+    private static DesiredWorkPackage Detailed(double work, int percent, string? state = null, RemoteWorkPackage? existing = null)
+    {
+        Guid resource = Guid.NewGuid();
+        var task = new PlanTask { Guid = Task1, Name = "A", WorkMinutes = work, PercentComplete = percent, SyncStateText = state };
+        if (work > 0)
+        {
+            task.Assignments.Add(new PlanAssignment(resource, work));
+        }
+
+        var remote = new RemoteSnapshot { Assignees = [new RemotePrincipal(21, "G", "groups")] };
+        if (existing != null)
+        {
+            remote.WorkPackages.Add(existing);
+        }
+
+        var plan = new PlanSnapshot { Tasks = { task } };
+        return SyncDiff.Compute(plan, remote, new TypeMapping(1, 2, 3), new SyncOptions { Assignees = { [resource] = 21 } }).Desired[Task1];
+    }
+
+    [Fact]
+    public async Task Effort_first_progress_and_assignee_are_sent()
+    {
+        var server = new FakeServer().On("POST", "/work_packages", Json.Wp(12, guid: StoredGuid), 201);
+        WriteResult result = await server.Client().CreateWorkPackageAsync(Project, Task1, Detailed(620, 30), null);
+
+        JObject body = server.Calls[0].Body!;
+        Assert.Equal(("PT37188S", 30), ((string?)body["estimatedTime"], (int?)body["percentageDone"]));
+        Assert.Equal("/api/v3/groups/21", (string?)body.SelectToken("_links.assignee.href"));
+        Assert.Contains("estimatedTime", result.Deviations);
+        Assert.Contains("assignee", result.Deviations);
+    }
+
+    [Fact]
+    public async Task Effort_and_assignee_are_cleared_with_null()
+    {
+        var existing = new RemoteWorkPackage { Id = 12, MspGuid = SyncState.FormatGuid(Task1), EstimatedHours = 8, AssigneeId = 21 };
+        DesiredWorkPackage desired = Detailed(0, 0, new SyncState(Task1, 3, "x", 8, 21).ToString(), existing);
+        var server = new FakeServer().On("PATCH", "/work_packages/12", Json.Wp(12, guid: StoredGuid));
+        await server.Client().UpdateWorkPackageAsync(Project, 12, 3, Task1, desired, null);
+
+        JObject body = server.Calls[0].Body!;
+        Assert.Equal(JTokenType.Null, body["estimatedTime"]!.Type);
+        Assert.False(body.ContainsKey("percentageDone"));
+        Assert.Equal(JTokenType.Null, body.SelectToken("_links.assignee.href")!.Type);
+    }
+
     [Fact]
     public async Task Silently_changed_values_are_reported()
     {

@@ -42,6 +42,20 @@ public class LinkingTests
     }
 
     [Theory]
+    [InlineData(10.33, 20, "10.33|20")]
+    [InlineData(16.0, null, "16|")]
+    [InlineData(null, 20, "|20")]
+    public void Sync_state_with_effort_or_assignee_round_trips(double? hours, int? assignee, string expected)
+    {
+        var state = new SyncState(Guid.NewGuid(), 7, "abc", (decimal?)hours, assignee);
+
+        Assert.StartsWith("v2|", state.ToString());
+        Assert.EndsWith("|abc|" + expected, state.ToString());
+        Assert.True(SyncState.TryParse(state.ToString(), out SyncState? parsed));
+        Assert.Equal(((decimal?)hours, assignee), (parsed!.EstimatedHours, parsed.AssigneeId));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("my own text")]

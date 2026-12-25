@@ -74,6 +74,33 @@ public class PullDiffTests
     }
 
     [Fact]
+    public void Spent_time_comes_from_openproject_for_tasks_and_summaries()
+    {
+        PlanTask summary = _w.Summary("Summary"), task = _w.Task("Child", 4, 5, summary);
+        _w.Send();
+        (summary.SpentHours, task.SpentHours) = (0, 1.5);
+        _w.Wp(summary).SpentHours = 3.83m;
+        _w.Wp(task).SpentHours = 1.5m;
+        PullItem item = Assert.Single(Pull());
+
+        Assert.Equal((summary.Guid, 0.0, 3.83), (item.TaskGuid, item.OldSpentHours, item.NewSpentHours));
+        summary.SpentHours = item.NewSpentHours;
+        Assert.Empty(Pull());
+    }
+
+    [Theory]
+    [InlineData(null, 2.0)]
+    [InlineData(1.0, null)]
+    public void Spent_time_is_skipped_without_a_field_or_without_permission(double? plan, double? remote)
+    {
+        PlanTask task = _w.Task("Task", 4, 5);
+        _w.Send();
+        task.SpentHours = plan;
+        _w.Wp(task).SpentHours = (decimal?)remote;
+        Assert.Empty(Pull());
+    }
+
+    [Fact]
     public void Copied_task_pulls_nothing_from_the_original()
     {
         PlanTask original = _w.Task("Original", 4, 5);

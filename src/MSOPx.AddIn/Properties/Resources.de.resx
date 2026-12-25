@@ -574,4 +574,70 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   <data name="Import_NameWillChange" xml:space="preserve">
     <value>Der Name enthält Zeichen oder Leerzeichen, die nicht übernommen werden. „Senden“ ändert ihn.</value>
   </data>
+  <data name="Field_EstimatedTime" xml:space="preserve">
+    <value>Aufwand</value>
+  </data>
+  <data name="Field_PercentageDone" xml:space="preserve">
+    <value>Fortschritt (Startwert)</value>
+  </data>
+  <data name="Field_Assignee" xml:space="preserve">
+    <value>Zugewiesen an</value>
+  </data>
+  <data name="Hours" xml:space="preserve">
+    <value>{0:0.##} h</value>
+  </data>
+  <data name="SpentTime" xml:space="preserve">
+    <value>Gebuchte Zeit</value>
+  </data>
+  <data name="FieldSpent" xml:space="preserve">
+    <value>Zahlenfeld für gebuchte Zeiten (0 = keins)</value>
+  </data>
+  <data name="NumberNotStored" xml:space="preserve">
+    <value>Project hat die gebuchte Zeit im gewählten Zahlenfeld nicht angenommen. Es wurde nichts übernommen.</value>
+  </data>
+  <data name="Warning_SeveralResources" xml:space="preserve">
+    <value>OpenProject kennt nur eine zugewiesene Person. Es zählt die Ressource mit der meisten Arbeit.</value>
+  </data>
+  <data name="Warning_ResourceNotMapped" xml:space="preserve">
+    <value>Der Ressource ist kein Benutzer zugeordnet. Die Zuweisung in OpenProject bleibt unverändert.</value>
+  </data>
+  <data name="Warning_AssigneeNotAvailable" xml:space="preserve">
+    <value>Der gewählte Benutzer ist in diesem Projekt nicht zuweisbar. Die Zuweisung in OpenProject bleibt unverändert.</value>
+  </data>
+  <data name="MSOPxResourcesButton" xml:space="preserve">
+    <value>Ressourcen</value>
+  </data>
+  <data name="MSOPxResourcesButton_Tip" xml:space="preserve">
+    <value>Festlegen, welcher Benutzer in OpenProject zu welcher Ressource gehört</value>
+  </data>
+  <data name="ResourcesTitle" xml:space="preserve">
+    <value>Ressourcen für {0}</value>
+  </data>
+  <data name="Column_Resource" xml:space="preserve">
+    <value>Ressource in Project</value>
+  </data>
+  <data name="Column_User" xml:space="preserve">
+    <value>Benutzer in OpenProject</value>
+  </data>
+  <data name="Column_Suggestion" xml:space="preserve">
+    <value>Vorschlag (gleicher Name)</value>
+  </data>
+  <data name="UseSuggestions" xml:space="preserve">
+    <value>Vorschläge übernehmen</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="NotMapped" xml:space="preserve">
+    <value>(nicht zugeordnet)</value>
+  </data>
+  <data name="NotAvailable" xml:space="preserve">
+    <value>#{0} (nicht zuweisbar)</value>
+  </data>
+  <data name="ResourcesHint" xml:space="preserve">
+    <value>„Senden“ trägt den gewählten Benutzer als zugewiesene Person ein. Ressourcen ohne Benutzer ändern in OpenProject nichts. Speichere danach den Plan.</value>
+  </data>
+  <data name="NoResources" xml:space="preserve">
+    <value>Der Plan enthält keine Arbeitsressourcen.</value>
+  </data>
 </root>

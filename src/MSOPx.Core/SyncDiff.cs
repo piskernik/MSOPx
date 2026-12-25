@@ -10,8 +10,10 @@ namespace MSOPx.Core
     {
         internal const int MaxSubjectLength = 255;
 
-        public static SyncPlan Compute(PlanSnapshot plan, RemoteSnapshot remote, TypeMapping types)
+        public static SyncPlan Compute(PlanSnapshot plan, RemoteSnapshot remote, TypeMapping types,
+            SyncOptions? options = null)
         {
+            options = options ?? new SyncOptions();
             var result = new SyncPlan();
             var linker = new TaskLinker(plan, remote);
             result.WarningList.AddRange(linker.Warnings);
@@ -31,6 +33,9 @@ namespace MSOPx.Core
                 }
 
                 DesiredWorkPackage desired = Map(task, tasks, linker, remote.Calendar, types, result);
+                linker.Linked.TryGetValue(task.Guid, out RemoteWorkPackage? current);
+                MapEffort(task, desired, current, options);
+                MapAssignee(task, desired, current, remote, options, result);
                 result.DesiredMap[task.Guid] = desired;
                 Compare(task, desired, linker, result);
             }
@@ -136,6 +141,65 @@ namespace MSOPx.Core
             return desired;
         }
 
+        private static void MapEffort(PlanTask task, DesiredWorkPackage desired, RemoteWorkPackage? current, SyncOptions options)
+        {
+            if (!options.SendEffort)
+            {
+                return;
+            }
+
+            // OpenProject adds the effort of a summary to that of its children.
+            if (task.IsSummary || task.WorkMinutes <= 0)
+            {
+                decimal? sent = TaskLinker.StateOf(task)?.EstimatedHours;
+                desired.ClearsEffort = sent != null && sent == current?.EstimatedHours;
+                return;
+            }
+
+            // OpenProject refuses an effort of zero for work that has begun.
+            desired.EstimatedHours = Math.Max(RemoteWorkPackage.RoundHours(task.WorkMinutes / 60), 0.01m);
+            if (options.CanWriteProgress && current?.PercentageDone == null && task.PercentComplete > 0)
+            {
+                desired.InitialPercentageDone = task.PercentComplete;
+            }
+        }
+
+        private static void MapAssignee(PlanTask task, DesiredWorkPackage desired, RemoteWorkPackage? current,
+            RemoteSnapshot remote, SyncOptions options, SyncPlan result)
+        {
+            if (options.Assignees.Count == 0 || task.IsSummary)
+            {
+                return;
+            }
+
+            if (task.Assignments.Count == 0)
+            {
+                int? sent = TaskLinker.StateOf(task)?.AssigneeId;
+                desired.ClearsAssignee = sent != null && sent == current?.AssigneeId;
+                return;
+            }
+
+            if (task.Assignments.Count > 1)
+            {
+                result.WarningList.Add(new SyncWarning(WarningCode.SeveralResources, task.Guid));
+            }
+
+            // Sorting is stable, so the order in the plan decides a tie.
+            Guid resource = task.Assignments.OrderByDescending(a => a.WorkMinutes).First().ResourceGuid;
+            if (!options.Assignees.TryGetValue(resource, out int id))
+            {
+                result.WarningList.Add(new SyncWarning(WarningCode.ResourceNotMapped, task.Guid));
+                return;
+            }
+
+            desired.Assignee = remote.Assignees?.FirstOrDefault(p => p.Id == id);
+            if (desired.Assignee == null)
+            {
+                // OpenProject would refuse the whole work package.
+                result.WarningList.Add(new SyncWarning(WarningCode.AssigneeNotAvailable, task.Guid));
+            }
+        }
+
         private static string MapSubject(PlanTask task, SyncPlan result)
         {
             string subject = task.Name.Trim();
@@ -175,7 +239,9 @@ namespace MSOPx.Core
 
             if (changes.Count == 0)
             {
-                if (!remoteUnchanged || task.WorkPackageIdText != wp.Id.ToString(CultureInfo.InvariantCulture))
+                bool detailsKnown = (desired.EstimatedHours == null || desired.EstimatedHours == state?.EstimatedHours)
+                    && (desired.Assignee == null || desired.Assignee.Id == state?.AssigneeId);
+                if (!remoteUnchanged || !detailsKnown || task.WorkPackageIdText != wp.Id.ToString(CultureInfo.InvariantCulture))
                 {
                     result.StateUpdateList.Add(task.Guid);
                 }
@@ -184,9 +250,16 @@ namespace MSOPx.Core
             }
 
             // Without a state there is no evidence of a change in OpenProject, so it is a plain update.
-            SyncAction action = state == null || remoteUnchanged ? SyncAction.Update : SyncAction.Conflict;
+            bool overwrites = changes.Any(c =>
+                (c.Field == SyncField.EstimatedTime && IsForeign(wp.EstimatedHours, state?.EstimatedHours))
+                || (c.Field == SyncField.Assignee && IsForeign(wp.AssigneeId, state?.AssigneeId)));
+            SyncAction action = state == null || (remoteUnchanged && !overwrites) ? SyncAction.Update : SyncAction.Conflict;
             result.ItemList.Add(new SyncItem(action, task.Guid, wp.Id, wp.LockVersion, desired.Subject, changes));
         }
+
+        /// <summary>True if the value in OpenProject was not set by MSOPx.</summary>
+        private static bool IsForeign<T>(T? current, T? sent) where T : struct =>
+            sent == null ? current != null : !sent.Equals(current);
 
         private static List<FieldChange> Changes(DesiredWorkPackage desired, RemoteWorkPackage? wp)
         {
@@ -209,6 +282,21 @@ namespace MSOPx.Core
                 Add(SyncField.DueDate, SyncState.FormatDate(wp?.DueDate), SyncState.FormatDate(desired.DueDate));
                 Add(SyncField.ScheduleManually, Text(wp?.ScheduleManually), Text(desired.ScheduleManually));
                 Add(SyncField.IgnoreNonWorkingDays, Text(wp?.IgnoreNonWorkingDays), Text(desired.IgnoreNonWorkingDays));
+            }
+
+            if (desired.EstimatedHours != null || desired.ClearsEffort)
+            {
+                Add(SyncField.EstimatedTime, SyncState.FormatHours(wp?.EstimatedHours), SyncState.FormatHours(desired.EstimatedHours));
+            }
+
+            if (desired.InitialPercentageDone != null)
+            {
+                Add(SyncField.PercentageDone, null, Text(desired.InitialPercentageDone));
+            }
+
+            if (desired.Assignee != null || desired.ClearsAssignee)
+            {
+                Add(SyncField.Assignee, Text(wp?.AssigneeId), Text(desired.Assignee?.Id));
             }
 
             return changes;

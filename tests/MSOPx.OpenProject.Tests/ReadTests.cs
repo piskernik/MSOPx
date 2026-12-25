@@ -105,6 +105,46 @@ public class ReadTests
         "/workspaces/8/work_packages/form",
         $$$$"""{"_type":"Form","_embedded":{"payload":{"_links":{"type":{"href":"/api/v3/types/{{{{type}}}}"}}},"schema":{ {{{{schema}}}} },"validationErrors":{ {{{{errors}}}} } } }""");
 
+    [Theory]
+    [InlineData(""" "estimatedTime":{"writable":true},"percentageDone":{"writable":false} """, true, false)]
+    [InlineData(""" "percentageDone":{"writable":true} """, false, true)]
+    public async Task Type_check_tells_whether_effort_and_progress_can_be_written(string schema, bool effort, bool progress)
+    {
+        TypeCheck check = await Form(schema, "", 1).Client().CheckTypeAsync(8, 1);
+        Assert.Equal((effort, progress), (check.CanWriteEffort, check.CanWriteProgress));
+    }
+
+    [Fact]
+    public async Task Assignees_keep_their_kind()
+    {
+        var server = new FakeServer().On("GET", "/workspaces/8/available_assignees", Json.List(
+            """{"_type":"User","id":20,"name":"U"}""", """{"_type":"Group","id":21,"name":"G"}""",
+            """{"_type":"PlaceholderUser","id":22,"name":"P"}"""));
+        Assert.Equal([(20, "U", "users"), (21, "G", "groups"), (22, "P", "placeholder_users")],
+            (await server.Client().GetAssigneesAsync(8)).Select(p => (p.Id, p.Name, p.Kind)));
+    }
+
+    [Theory]
+    [InlineData("P1DT8H", 32)]
+    [InlineData("PT10H19M48S", 10.33)]
+    [InlineData("PT3H49M59S", 3.83)]
+    [InlineData("P100DT4H30M", 2404.5)]
+    public async Task Durations_are_read_as_hours(string text, double hours)
+    {
+        string wp = Json.Wp(7, $"\"estimatedTime\":\"{text}\",\"spentTime\":\"{text}\"");
+        RemoteWorkPackage read = await new FakeServer().On("GET", "/work_packages/7", wp).Client().GetWorkPackageAsync(Project, 7);
+        Assert.Equal(((decimal)hours, (decimal)hours), (read.EstimatedHours, read.SpentHours));
+    }
+
+    [Fact]
+    public async Task Missing_durations_are_null_and_nonsense_is_an_error()
+    {
+        RemoteWorkPackage read = await new FakeServer().On("GET", "/work_packages/7", Json.Wp(7)).Client().GetWorkPackageAsync(Project, 7);
+        Assert.Equal((null, null, null), (read.EstimatedHours, read.SpentHours, read.AssigneeId));
+        var broken = new FakeServer().On("GET", "/work_packages/7", Json.Wp(7, "\"spentTime\":\"soon\""));
+        await Assert.ThrowsAsync<OpenProjectException>(() => broken.Client().GetWorkPackageAsync(Project, 7));
+    }
+
     [Fact]
     public async Task Load_reads_all_pages_with_closed_work_packages_and_without_subprojects()
     {

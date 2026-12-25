@@ -48,7 +48,8 @@ namespace MSOPx.AddIn
             : row.Item != null ? Get("Action_" + row.Item.Action)
             : Get("Action_Notice");
 
-        public static string Value(SyncField field, string value, IReadOnlyDictionary<int, string> typeNames)
+        public static string Value(SyncField field, string value, IReadOnlyDictionary<int, string> typeNames,
+            IReadOnlyDictionary<int, string> userNames)
         {
             if (string.IsNullOrEmpty(value))
             {
@@ -62,6 +63,12 @@ namespace MSOPx.AddIn
                     return DateTime.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToShortDateString();
                 case SyncField.Type:
                     return typeNames.TryGetValue(int.Parse(value, CultureInfo.InvariantCulture), out string name) ? name : value;
+                case SyncField.Assignee:
+                    return userNames.TryGetValue(int.Parse(value, CultureInfo.InvariantCulture), out string user) ? user : "#" + value;
+                case SyncField.EstimatedTime:
+                    return Format("Hours", decimal.Parse(value, CultureInfo.InvariantCulture));
+                case SyncField.PercentageDone:
+                    return value + " %";
                 case SyncField.Parent:
                     return "#" + value;
                 case SyncField.ScheduleManually:
