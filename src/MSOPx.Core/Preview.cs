@@ -28,6 +28,14 @@ namespace MSOPx.Core
 
         /// <summary>True if the row would write to OpenProject.</summary>
         public bool CanSelect => Relation != null || (Item != null && Item.WritesToOpenProject);
+
+        /// <summary>False if the work package belongs to another plan by now. Only the user can decide to take it back.</summary>
+        public bool SelectedByDefault => CanSelect && !IsTakenOver;
+
+        /// <summary>Usually belongs to another plan in the same project.</summary>
+        public bool IsOrphan => Item?.Action == SyncAction.Orphan;
+
+        internal bool IsTakenOver { get; set; }
     }
 
     public static class Preview
@@ -64,8 +72,16 @@ namespace MSOPx.Core
                 row.Warnings.Add(warning);
             }
 
-            // Usually these belong to other plans in the same project, so they must not hide the changes.
-            return rows.OrderBy(r => r.Item?.Action == SyncAction.Orphan).ToList();
+            var takenOver = new HashSet<Guid>(syncPlan.Warnings.Where(w => w.Code == WarningCode.LinkTakenOver)
+                .Select(w => w.TaskGuid!.Value));
+            foreach (PreviewRow row in rows)
+            {
+                row.IsTakenOver = (row.TaskGuid is Guid guid && takenOver.Contains(guid))
+                    || (row.Relation != null && takenOver.Contains(row.Relation.PredecessorGuid));
+            }
+
+            // They must not hide the changes.
+            return rows.OrderBy(r => r.IsOrphan).ToList();
         }
     }
 }

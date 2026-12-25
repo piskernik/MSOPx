@@ -36,9 +36,10 @@ namespace MSOPx.AddIn
 
         /// <param name="selectable">Shows the check boxes.</param>
         /// <param name="columns">Name and relative width. Titles are the texts "Column_" plus name.</param>
+        /// <param name="option">Shown below the table, may be null.</param>
         /// <param name="actions">Buttons of the derived dialog.</param>
         protected CompareDialog(MSProject.Project project, ConnectionSettings settings, string token, string title,
-            bool selectable, IEnumerable<(string Name, int Weight)> columns, params Button[] actions)
+            bool selectable, IEnumerable<(string Name, int Weight)> columns, Control option, params Button[] actions)
         {
             _settings = settings;
             _adapter = new ProjectAdapter(project, settings.Fields);
@@ -51,7 +52,7 @@ namespace MSOPx.AddIn
             MinimizeBox = ShowInTaskbar = ShowIcon = false;
             ClientSize = new Size(Font.Height * 70, Font.Height * 36);
             MinimumSize = new Size(Font.Height * 40, Font.Height * 18);
-            BuildLayout(selectable, columns, actions);
+            BuildLayout(selectable, columns, option, actions);
             UpdateButtons();
 
             _refresh.Click += async (s, e) => await RunAsync(LoadAsync);
@@ -159,6 +160,7 @@ namespace MSOPx.AddIn
             bool idle = _running == null;
             _refresh.Enabled = idle;
             _close.Text = Texts.Get(idle ? "Close" : "Cancel");
+            _progress.Visible = !idle;
             _grid.Columns["Selected"].ReadOnly = !idle;
             UpdateActions(idle);
         }
@@ -299,7 +301,7 @@ namespace MSOPx.AddIn
             Log.Write($"OpenProject: {_remote.WorkPackages.Count} work packages, {_remote.Relations.Count} relations");
         }
 
-        private void BuildLayout(bool selectable, IEnumerable<(string Name, int Weight)> columns, Button[] actions)
+        private void BuildLayout(bool selectable, IEnumerable<(string Name, int Weight)> columns, Control option, Button[] actions)
         {
             _grid.AllowUserToAddRows = _grid.AllowUserToDeleteRows = _grid.AllowUserToResizeRows = false;
             _grid.RowHeadersVisible = false;
@@ -335,12 +337,20 @@ namespace MSOPx.AddIn
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, Font.Height));
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            table.Controls.Add(_grid);
-            table.Controls.Add(_message);
-            table.Controls.Add(_progress);
-            table.Controls.Add(buttons);
+
+            // With fixed positions, because hidden controls would let the following ones move up.
+            table.Controls.Add(_grid, 0, 0);
+            if (option != null)
+            {
+                table.Controls.Add(option, 0, 1);
+            }
+
+            table.Controls.Add(_message, 0, 2);
+            table.Controls.Add(_progress, 0, 3);
+            table.Controls.Add(buttons, 0, 4);
             Controls.Add(table);
         }
 

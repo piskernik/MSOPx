@@ -35,6 +35,12 @@ namespace MSOPx.OpenProject
 
         public void Dispose() => _api.Dispose();
 
+        /// <summary>The page of a work package for the browser.</summary>
+        /// <exception cref="ArgumentException">The address is not a plain https address.</exception>
+        public static Uri WorkPackageUrl(string instanceUrl, int id) => new Uri(
+            ApiConnection.ParseInstanceUrl(instanceUrl).AbsoluteUri.TrimEnd('/') + "/work_packages/"
+                + id.ToString(CultureInfo.InvariantCulture));
+
         public async Task<ServerInfo> TestConnectionAsync(CancellationToken cancellation = default)
         {
             JObject root = await _api.GetAsync("", cancellation).ConfigureAwait(false);

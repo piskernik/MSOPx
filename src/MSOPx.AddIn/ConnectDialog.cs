@@ -345,6 +345,7 @@ namespace MSOPx.AddIn
                 UnknownSync = _old?.UnknownSync,
                 Assignees = _old == null || otherTarget ? new Dictionary<Guid, int>() : _old.Assignees,
             }.Write(_project);
+            adapter.NameSpentField();
             DialogResult = DialogResult.OK;
         }
 

@@ -20,7 +20,7 @@ namespace MSOPx.AddIn
 
         private PullDialog(MSProject.Project project, ConnectionSettings settings, string token, Button apply)
             : base(project, settings, token, "PullTitle", true,
-                new[] { ("Task", 30), ("InPlan", 20), ("Old", 20), ("Warning", 30) }, apply)
+                new[] { ("Task", 30), ("InPlan", 20), ("Old", 20), ("Warning", 30) }, null, apply)
         {
             _apply = apply;
             UpdateButtons();
@@ -52,7 +52,7 @@ namespace MSOPx.AddIn
 
             Message = _items.Count == 0
                 ? Texts.Get(PullDiff.HasLinkedTasks(Plan, Remote) ? "NothingToPull" : "NothingLinked")
-                : Texts.Format("PullFound", _items.Count) + Environment.NewLine + Texts.Get("ProgressMeaning");
+                : Texts.Count("PullFound", _items.Count) + Environment.NewLine + Texts.Get("ProgressMeaning");
             Message += SettingsNote(f => f == PlanField.Progress || f == PlanField.Status);
         }
 
@@ -88,7 +88,7 @@ namespace MSOPx.AddIn
                 {
                     Plan = Adapter.Read();
                     FillGrid(ShowChanges);
-                    Message = Texts.Format("Pulled", selected.Length);
+                    Message = Texts.Count("Pulled", selected.Length);
                     return;
                 }
 
@@ -102,7 +102,7 @@ namespace MSOPx.AddIn
                     }
                 }
 
-                Message = Texts.Format("PullUndone", culprits.Count);
+                Message = Texts.Count("PullUndone", culprits.Count);
             }
             catch (Exception error)
             {

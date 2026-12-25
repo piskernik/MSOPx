@@ -159,6 +159,19 @@ public class LinkingTests
     }
 
     [Fact]
+    public void Only_a_linked_task_has_a_work_package_to_open()
+    {
+        PlanTask task = _w.Task("Task", 4, 5), copy = _w.Task("Copy", 4, 5);
+        Assert.Null(WorkPackageLink.IdOf(task));
+        _w.Send();
+        copy.WorkPackageIdText = task.WorkPackageIdText;
+        copy.SyncStateText = task.SyncStateText;
+
+        Assert.Equal(_w.Wp(task).Id, WorkPackageLink.IdOf(task));
+        Assert.Null(WorkPackageLink.IdOf(copy));
+    }
+
+    [Fact]
     public void Manually_created_work_package_is_no_orphan()
     {
         _w.Remote.WorkPackages.Add(new RemoteWorkPackage { Id = 42, Subject = "By hand", TypeId = 1 });

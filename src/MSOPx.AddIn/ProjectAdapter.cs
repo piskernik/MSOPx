@@ -87,6 +87,20 @@ namespace MSOPx.AddIn
             return plan;
         }
 
+        /// <summary>The work package of the first selected task, null if there is none.</summary>
+        public static int? SelectedWorkPackage(MSProject.Project project, FieldNumbers numbers)
+        {
+            // Null in views without tasks. Blank rows are null too.
+            MSProject.Tasks selected = project.Application.ActiveSelection.Tasks;
+            MSProject.Task task = selected?.Cast<MSProject.Task>().FirstOrDefault(t => t != null);
+            return task == null || IsExternal(task) ? null : WorkPackageLink.IdOf(new PlanTask
+            {
+                Guid = Guid.Parse(task.Guid),
+                WorkPackageIdText = task.GetField(Field("Text", numbers.Id)),
+                SyncStateText = task.GetField(Field("Text", numbers.State)),
+            });
+        }
+
         /// <summary>People and machines of the plan. Blank rows are null.</summary>
         public static IReadOnlyList<KeyValuePair<Guid, string>> ReadResources(MSProject.Project project) =>
             project.Resources.Cast<MSProject.Resource>()
@@ -109,11 +123,58 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>
+        /// Gives the number field for spent time a readable column name. A name chosen by the user stays.
+        /// Works on the active plan.
+        /// </summary>
+        public void NameSpentField()
+        {
+            if (_spent == null)
+            {
+                return;
+            }
+
+            MSProject.Application application = _project.Application;
+            var field = (MSProject.PjCustomField)_spent.Value;
+            string name = Texts.Get("SpentColumn");
+            bool alerts = application.DisplayAlerts;
+            try
+            {
+                application.DisplayAlerts = false;
+                if (!string.IsNullOrEmpty(application.CustomFieldGetName(field)))
+                {
+                    return;
+                }
+
+                // Names are unique. The field chosen before may still have this one.
+                foreach (int number in Enumerable.Range(1, 20))
+                {
+                    var other = (MSProject.PjCustomField)Field("Number", number);
+                    if (application.CustomFieldGetName(other) == name)
+                    {
+                        application.CustomFieldRename(other, "");
+                    }
+                }
+
+                application.CustomFieldRename(field, name);
+            }
+            catch (COMException error)
+            {
+                // Only the heading is missing, the values are not affected.
+                Log.Write(error);
+            }
+            finally
+            {
+                application.DisplayAlerts = alerts;
+            }
+        }
+
+        /// <summary>
         /// Takes over progress, status and spent time as a single undo step. If that moves any dates, everything is undone
         /// and the moved tasks are returned: dates are led by Project and must not change here.
         /// </summary>
         public ISet<Guid> Apply(IEnumerable<PullItem> items, string undoLabel)
         {
+            NameSpentField();
             MSProject.Application application = _project.Application;
             Dictionary<Guid, string> before = ReadDates();
             bool completed = false, changed = false;
@@ -172,6 +233,7 @@ namespace MSOPx.AddIn
         /// </summary>
         public ImportResult Import(ImportPlan import, IReadOnlyList<ImportRow> rows, string undoLabel)
         {
+            NameSpentField();
             MSProject.Application application = _project.Application;
             MSProject.PjCalculation calculation = application.Calculation;
             bool completed = false, changed = false;

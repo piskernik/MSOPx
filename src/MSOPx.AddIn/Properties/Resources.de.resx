@@ -117,20 +117,11 @@
   <data name="MSOPxTab" xml:space="preserve">
     <value>MSOPx</value>
   </data>
-  <data name="MSOPxGroup" xml:space="preserve">
-    <value>OpenProject</value>
-  </data>
   <data name="MSOPxConnectButton" xml:space="preserve">
     <value>Verbinden</value>
   </data>
   <data name="MSOPxConnectButton_Tip" xml:space="preserve">
     <value>Diesen Plan mit einem OpenProject-Projekt verbinden</value>
-  </data>
-  <data name="MSOPxPreviewButton" xml:space="preserve">
-    <value>Vorschau</value>
-  </data>
-  <data name="MSOPxPreviewButton_Tip" xml:space="preserve">
-    <value>Zeigt, was sich in OpenProject ändern würde. Es wird nichts geschrieben.</value>
   </data>
   <data name="MSOPxSendButton" xml:space="preserve">
     <value>Senden</value>
@@ -239,9 +230,6 @@
   </data>
   <data name="GuidField_ReadOnly" xml:space="preserve">
     <value>Du darfst das benutzerdefinierte Feld „MSP GUID“ nicht beschreiben.</value>
-  </data>
-  <data name="PreviewTitle" xml:space="preserve">
-    <value>Vorschau für {0}</value>
   </data>
   <data name="SendTitle" xml:space="preserve">
     <value>Senden an {0}</value>
@@ -539,7 +527,7 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
     <value>{0} davon sind manuell geplant, weil Project ihre Termine sonst verschoben hätte.</value>
   </data>
   <data name="ImportDeviating" xml:space="preserve">
-    <value>Bei {0} Vorgängen weichen die Termine von OpenProject ab, siehe „Vorschau“.</value>
+    <value>Bei {0} Vorgängen weichen die Termine von OpenProject ab, siehe „Senden“.</value>
   </data>
   <data name="ImportLinksRefused" xml:space="preserve">
     <value>{0} Beziehungen hat Project abgelehnt.</value>
@@ -588,6 +576,9 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   </data>
   <data name="SpentTime" xml:space="preserve">
     <value>Gebuchte Zeit</value>
+  </data>
+  <data name="SpentColumn" xml:space="preserve">
+    <value>Gebuchte Zeit (OpenProject)</value>
   </data>
   <data name="FieldSpent" xml:space="preserve">
     <value>Zahlenfeld für gebuchte Zeiten (0 = keins)</value>
@@ -714,5 +705,71 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   </data>
   <data name="SettingsUnreadable" xml:space="preserve">
     <value>Dieser Plan enthält Einstellungen einer neueren Version von MSOPx. Bitte aktualisiere MSOPx, oder öffne „Einstellungen“ und speichere sie neu.</value>
+  </data>
+  <data name="MSOPxSyncGroup" xml:space="preserve">
+    <value>Abgleich</value>
+  </data>
+  <data name="MSOPxSetupGroup" xml:space="preserve">
+    <value>Einrichtung</value>
+  </data>
+  <data name="MSOPxOpenButton" xml:space="preserve">
+    <value>In OpenProject öffnen</value>
+  </data>
+  <data name="MSOPxOpenButton_Tip" xml:space="preserve">
+    <value>Das Arbeitspaket des markierten Vorgangs im Browser anzeigen</value>
+  </data>
+  <data name="NothingToOpen" xml:space="preserve">
+    <value>Bitte markiere einen Vorgang, den du schon gesendet oder importiert hast.</value>
+  </data>
+  <data name="ShowOrphans" xml:space="preserve">
+    <value>{0} Arbeitspakete anzeigen, die nicht in diesem Plan sind</value>
+  </data>
+  <data name="ShowOrphans_One" xml:space="preserve">
+    <value>1 Arbeitspaket anzeigen, das nicht in diesem Plan ist</value>
+  </data>
+  <data name="TakenOver" xml:space="preserve">
+    <value>{0} davon sind nicht ausgewählt, weil ihre Arbeitspakete inzwischen zu einem anderen Plan gehören.</value>
+  </data>
+  <data name="TakenOver_One" xml:space="preserve">
+    <value>1 davon ist nicht ausgewählt, weil ihr Arbeitspaket inzwischen zu einem anderen Plan gehört.</value>
+  </data>
+  <data name="Warning_LinkTakenOver" xml:space="preserve">
+    <value>Gehört inzwischen zu einem anderen Plan. Beim Senden verliert dieser die Zuordnung.</value>
+  </data>
+  <data name="Link_ThisPlan" xml:space="preserve">
+    <value>dieser Plan</value>
+  </data>
+  <data name="Link_OtherPlan" xml:space="preserve">
+    <value>anderer Plan</value>
+  </data>
+  <data name="ChangesFound_One" xml:space="preserve">
+    <value>1 Änderung. Noch wurde nichts geschrieben.</value>
+  </data>
+  <data name="SendSummary_One" xml:space="preserve">
+    <value>{0} von 1 Änderung gesendet.</value>
+  </data>
+  <data name="PullFound_One" xml:space="preserve">
+    <value>1 Änderung. Noch wurde nichts übernommen.</value>
+  </data>
+  <data name="Pulled_One" xml:space="preserve">
+    <value>1 Änderung übernommen. Strg+Z in Project macht sie rückgängig.</value>
+  </data>
+  <data name="PullUndone_One" xml:space="preserve">
+    <value>Es wurde nichts übernommen, weil sich Termine verschoben hätten. 1 Zeile ist jetzt abgewählt. Den Rest kannst du übernehmen.</value>
+  </data>
+  <data name="ImportFound_One" xml:space="preserve">
+    <value>1 Arbeitspaket, davon {1} ausgewählt. Noch wurde nichts geändert.</value>
+  </data>
+  <data name="Imported_One" xml:space="preserve">
+    <value>1 Vorgang importiert.</value>
+  </data>
+  <data name="ImportedManually_One" xml:space="preserve">
+    <value>1 davon ist manuell geplant, weil Project die Termine sonst verschoben hätte.</value>
+  </data>
+  <data name="ImportDeviating_One" xml:space="preserve">
+    <value>Bei 1 Vorgang weichen die Termine von OpenProject ab, siehe „Senden“.</value>
+  </data>
+  <data name="ImportLinksRefused_One" xml:space="preserve">
+    <value>1 Beziehung hat Project abgelehnt.</value>
   </data>
 </root>

@@ -12,40 +12,56 @@ using MSProject = Microsoft.Office.Interop.MSProject;
 
 namespace MSOPx.AddIn
 {
-    /// <summary>Shows all changes and, if allowed, sends the selected ones.</summary>
+    /// <summary>Shows all changes and sends the selected ones. Nothing is written before the user clicks "Send".</summary>
     internal sealed class SyncDialog : CompareDialog
     {
+        private readonly CheckBox _showOrphans;
+        private readonly Button _selectAll;
         private readonly Button _unlink;
         private readonly Button _send;
         private SyncPlan _syncPlan;
+        private IReadOnlyList<PreviewRow> _rows = new PreviewRow[0];
         private Dictionary<int, string> _userNames = new Dictionary<int, string>();
 
-        public SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, bool canSend)
-            : this(project, settings, token, canSend,
-                new Button { Name = "Unlink", Text = Texts.Get("Unlink"), AutoSize = true, Visible = canSend },
-                new Button { Name = "Send", Text = Texts.Get("Send"), AutoSize = true, Visible = canSend })
+        public SyncDialog(MSProject.Project project, ConnectionSettings settings, string token)
+            : this(project, settings, token, new CheckBox { Name = "ShowOrphans", AutoSize = true, Visible = false },
+                new Button { Name = "SelectAll", Text = Texts.Get("SelectAll"), AutoSize = true, Visible = false },
+                new Button { Name = "Unlink", Text = Texts.Get("Unlink"), AutoSize = true },
+                new Button { Name = "Send", Text = Texts.Get("Send"), AutoSize = true })
         {
         }
 
-        private SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, bool canSend,
-            Button unlink, Button send)
-            : base(project, settings, token, canSend ? "SendTitle" : "PreviewTitle", canSend,
-                new[] { ("Action", 12), ("Task", 22), ("Old", 20), ("New", 22), ("Warning", 24), ("Result", 20) }, unlink, send)
+        private SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, CheckBox showOrphans,
+            Button selectAll, Button unlink, Button send)
+            : base(project, settings, token, "SendTitle", true,
+                new[] { ("Action", 12), ("Task", 22), ("Old", 20), ("New", 22), ("Warning", 24), ("Result", 20) },
+                showOrphans, selectAll, unlink, send)
         {
+            _showOrphans = showOrphans;
+            _selectAll = selectAll;
             _unlink = unlink;
             _send = send;
             Grid.Columns["Result"].Visible = false;
             UpdateButtons();
             _send.Click += async (s, e) => await RunAsync(SendAsync);
             _unlink.Click += (s, e) => Unlink();
+            _selectAll.Click += (s, e) => FillGrid(SelectAllRows);
+            _showOrphans.CheckedChanged += (s, e) => FillGrid(ShowOrphans);
         }
 
-        protected override void ClearChanges() => _syncPlan = null;
+        protected override void ClearChanges()
+        {
+            _syncPlan = null;
+            _rows = new PreviewRow[0];
+            _showOrphans.Visible = _selectAll.Visible = false;
+        }
 
         protected override void UpdateActions(bool idle)
         {
             if (_send != null)
             {
+                _showOrphans.Enabled = idle;
+                _selectAll.Enabled = idle && _syncPlan != null;
                 _unlink.Enabled = idle && MissingRows().Any();
                 _send.Enabled = idle && _syncPlan != null
                     && (SelectedRows<PreviewRow>().Any() || _syncPlan.StateUpdates.Count > 0);
@@ -62,12 +78,18 @@ namespace MSOPx.AddIn
                 _userNames[user.Id] = user.Name;
             }
 
-            IReadOnlyList<PreviewRow> rows = Preview.Build(Plan, _syncPlan);
+            _rows = Preview.Build(Plan, _syncPlan);
+            PreviewRow[] rows = _rows.Where(r => !r.IsOrphan).ToArray();
             Grid.Rows.Clear();
             Grid.Columns["Result"].Visible = false;
             foreach (PreviewRow row in rows)
             {
                 DataGridViewRow line = AddRow(row, row.CanSelect);
+                if (row.CanSelect)
+                {
+                    line.Cells["Selected"].Value = row.SelectedByDefault;
+                }
+
                 line.Cells["Action"].Value = Texts.Action(row);
                 line.Cells["Task"].Value = row.Title;
                 line.Cells["Warning"].Value = Lines(row.Warnings.Select(Texts.Of).Distinct());
@@ -89,10 +111,44 @@ namespace MSOPx.AddIn
                 }
             }
 
-            int writing = rows.Count(r => r.CanSelect);
-            Message = writing > 0 ? Texts.Format("ChangesFound", writing)
-                : Texts.Get(rows.Count > 0 ? "OnlyNotices" : "NoChanges");
-            Message += SettingsNote(f => f != PlanField.Progress && f != PlanField.Status);
+            int orphans = _rows.Count - rows.Length;
+            _showOrphans.Text = Texts.Count("ShowOrphans", orphans);
+            _showOrphans.Visible = orphans > 0;
+            ShowOrphans();
+
+            int writing = rows.Count(r => r.CanSelect), takenOver = rows.Count(r => r.CanSelect && !r.SelectedByDefault);
+            _selectAll.Visible = takenOver > 0;
+            Message = (writing > 0 ? Texts.Count("ChangesFound", writing)
+                    : Texts.Get(rows.Length > 0 ? "OnlyNotices" : "NoChanges"))
+                + (takenOver > 0 ? Environment.NewLine + Texts.Count("TakenOver", takenOver) : "")
+                + SettingsNote(f => f != PlanField.Progress && f != PlanField.Status);
+        }
+
+        /// <summary>Adds or removes the rows at the end. The other rows keep their selection and results.</summary>
+        private void ShowOrphans()
+        {
+            while (Grid.Rows.Count > 0 && ((PreviewRow)Grid.Rows[Grid.Rows.Count - 1].Tag).IsOrphan)
+            {
+                Grid.Rows.RemoveAt(Grid.Rows.Count - 1);
+            }
+
+            foreach (PreviewRow row in _rows.Where(r => r.IsOrphan && _showOrphans.Checked))
+            {
+                DataGridViewRow line = AddRow(row, false);
+                line.Cells["Action"].Value = Texts.Action(row);
+                line.Cells["Task"].Value = row.Title;
+            }
+        }
+
+        private void SelectAllRows()
+        {
+            foreach (DataGridViewRow line in Grid.Rows)
+            {
+                if (((PreviewRow)line.Tag).CanSelect)
+                {
+                    line.Cells["Selected"].Value = true;
+                }
+            }
         }
 
         /// <summary>Leaves out what goes without saying.</summary>
@@ -129,6 +185,12 @@ namespace MSOPx.AddIn
 
         private string FieldText(SyncItem item, FieldChange change, string value)
         {
+            if (change.Field == SyncField.MspGuid)
+            {
+                return Texts.Get("Field_MspGuid") + ": " + (string.IsNullOrEmpty(value) ? "–"
+                    : Texts.Get(value == change.NewValue ? "Link_ThisPlan" : "Link_OtherPlan"));
+            }
+
             bool isDate = change.Field == SyncField.DueDate && _syncPlan.Desired[item.TaskGuid.Value].IsMilestone;
             return Texts.Get(isDate ? "Field_Date" : "Field_" + change.Field) + ": " + Texts.Value(change.Field, value, TypeNames, _userNames);
         }
@@ -183,7 +245,7 @@ namespace MSOPx.AddIn
 
             Grid.Columns["Result"].Visible = true;
             int sent = report.Results.Count(r => r.Status == SendStatus.Sent || r.Status == SendStatus.SentWithDeviations);
-            string message = Texts.Format("SendSummary", sent, report.Results.Count);
+            string message = Texts.Format(report.Results.Count == 1 ? "SendSummary_One" : "SendSummary", sent, report.Results.Count);
             if (report.StoppedBy != null)
             {
                 message += " " + Texts.Of(report.StoppedBy);
@@ -195,7 +257,7 @@ namespace MSOPx.AddIn
 
             if (report.RestoreErrors.Count > 0)
             {
-                message += " " + Texts.Format("RestoreFailedCount", report.RestoreErrors.Count);
+                message += " " + Texts.Count("RestoreFailedCount", report.RestoreErrors.Count);
             }
 
             Message = message + " " + Texts.Get(report.IsComplete ? "SavePlan" : "CompareAgain");

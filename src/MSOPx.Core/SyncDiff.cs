@@ -247,6 +247,12 @@ namespace MSOPx.Core
             if (TaskLinker.GuidOf(wp) != task.Guid)
             {
                 changes.Add(new FieldChange(SyncField.MspGuid, wp.MspGuid, SyncState.FormatGuid(task.Guid)));
+
+                // An unfinished import finds an older GUID too, but in an unchanged work package.
+                if (state != null && state.LockVersion != wp.LockVersion && TaskLinker.GuidOf(wp) != null)
+                {
+                    result.WarningList.Add(new SyncWarning(WarningCode.LinkTakenOver, task.Guid));
+                }
             }
 
             if (changes.Count > 0)

@@ -117,20 +117,11 @@
   <data name="MSOPxTab" xml:space="preserve">
     <value>MSOPx</value>
   </data>
-  <data name="MSOPxGroup" xml:space="preserve">
-    <value>OpenProject</value>
-  </data>
   <data name="MSOPxConnectButton" xml:space="preserve">
     <value>Connect</value>
   </data>
   <data name="MSOPxConnectButton_Tip" xml:space="preserve">
     <value>Connect this plan with an OpenProject project</value>
-  </data>
-  <data name="MSOPxPreviewButton" xml:space="preserve">
-    <value>Preview</value>
-  </data>
-  <data name="MSOPxPreviewButton_Tip" xml:space="preserve">
-    <value>Show what would change in OpenProject. Nothing is written.</value>
   </data>
   <data name="MSOPxSendButton" xml:space="preserve">
     <value>Send</value>
@@ -239,9 +230,6 @@
   </data>
   <data name="GuidField_ReadOnly" xml:space="preserve">
     <value>You may not write the custom field "MSP GUID".</value>
-  </data>
-  <data name="PreviewTitle" xml:space="preserve">
-    <value>Preview for {0}</value>
   </data>
   <data name="SendTitle" xml:space="preserve">
     <value>Send to {0}</value>
@@ -539,7 +527,7 @@ Send the tasks first. You can import an existing OpenProject project into an emp
     <value>{0} of them are scheduled manually, because Project would have moved their dates.</value>
   </data>
   <data name="ImportDeviating" xml:space="preserve">
-    <value>The dates of {0} tasks differ from OpenProject, see "Preview".</value>
+    <value>The dates of {0} tasks differ from OpenProject, see "Send".</value>
   </data>
   <data name="ImportLinksRefused" xml:space="preserve">
     <value>Project refused {0} relations.</value>
@@ -588,6 +576,9 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   </data>
   <data name="SpentTime" xml:space="preserve">
     <value>Spent time</value>
+  </data>
+  <data name="SpentColumn" xml:space="preserve">
+    <value>Spent time (OpenProject)</value>
   </data>
   <data name="FieldSpent" xml:space="preserve">
     <value>Number field for spent time (0 = none)</value>
@@ -714,5 +705,71 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   </data>
   <data name="SettingsUnreadable" xml:space="preserve">
     <value>This plan holds settings of a newer version of MSOPx. Please update MSOPx, or open "Settings" and save them again.</value>
+  </data>
+  <data name="MSOPxSyncGroup" xml:space="preserve">
+    <value>Synchronize</value>
+  </data>
+  <data name="MSOPxSetupGroup" xml:space="preserve">
+    <value>Setup</value>
+  </data>
+  <data name="MSOPxOpenButton" xml:space="preserve">
+    <value>Open in OpenProject</value>
+  </data>
+  <data name="MSOPxOpenButton_Tip" xml:space="preserve">
+    <value>Show the work package of the selected task in the browser</value>
+  </data>
+  <data name="NothingToOpen" xml:space="preserve">
+    <value>Please select a task that you have already sent or imported.</value>
+  </data>
+  <data name="ShowOrphans" xml:space="preserve">
+    <value>Show {0} work packages that are not in this plan</value>
+  </data>
+  <data name="ShowOrphans_One" xml:space="preserve">
+    <value>Show 1 work package that is not in this plan</value>
+  </data>
+  <data name="TakenOver" xml:space="preserve">
+    <value>{0} of them are not selected, because their work packages belong to another plan by now.</value>
+  </data>
+  <data name="TakenOver_One" xml:space="preserve">
+    <value>1 of them is not selected, because its work package belongs to another plan by now.</value>
+  </data>
+  <data name="Warning_LinkTakenOver" xml:space="preserve">
+    <value>Belongs to another plan by now. Sending takes it away from that plan.</value>
+  </data>
+  <data name="Link_ThisPlan" xml:space="preserve">
+    <value>this plan</value>
+  </data>
+  <data name="Link_OtherPlan" xml:space="preserve">
+    <value>another plan</value>
+  </data>
+  <data name="ChangesFound_One" xml:space="preserve">
+    <value>1 change. Nothing has been written yet.</value>
+  </data>
+  <data name="SendSummary_One" xml:space="preserve">
+    <value>{0} of 1 change sent.</value>
+  </data>
+  <data name="PullFound_One" xml:space="preserve">
+    <value>1 change. Nothing has been taken over yet.</value>
+  </data>
+  <data name="Pulled_One" xml:space="preserve">
+    <value>1 change taken over. Ctrl+Z in Project undoes it.</value>
+  </data>
+  <data name="PullUndone_One" xml:space="preserve">
+    <value>Nothing was taken over, because dates would have moved. 1 row is now deselected. You can take over the rest.</value>
+  </data>
+  <data name="ImportFound_One" xml:space="preserve">
+    <value>1 work package, {1} selected. Nothing has been changed yet.</value>
+  </data>
+  <data name="Imported_One" xml:space="preserve">
+    <value>1 task imported.</value>
+  </data>
+  <data name="ImportedManually_One" xml:space="preserve">
+    <value>1 of them is scheduled manually, because Project would have moved its dates.</value>
+  </data>
+  <data name="ImportDeviating_One" xml:space="preserve">
+    <value>The dates of 1 task differ from OpenProject, see "Send".</value>
+  </data>
+  <data name="ImportLinksRefused_One" xml:space="preserve">
+    <value>Project refused 1 relation.</value>
   </data>
 </root>

@@ -60,8 +60,8 @@ MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`, u
 
 ## Senden
 
-1. **Vorschau** zeigt alle Änderungen, ohne etwas zu schreiben.
-2. **Senden** zeigt dieselbe Tabelle mit Kontrollkästchen. Wähle ab, was nicht übertragen werden soll, und klicke auf **Senden**.
+1. Klicke im Menüband auf **Senden**. MSOPx zeigt alle Änderungen und schreibt noch nichts. Willst du nur nachsehen, klicke auf **Schließen**.
+2. Wähle ab, was nicht übertragen werden soll, und klicke im Dialog auf **Senden**.
 3. Speichere danach den Plan, damit die Verknüpfungen erhalten bleiben.
 
 Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später erneut senden, es entstehen keine Dubletten.
@@ -70,7 +70,11 @@ Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später
 |---|---|
 | Konflikt | Das Arbeitspaket wurde auch in OpenProject geändert. Beim Senden gewinnt Project, außer du wählst die Zeile ab oder stellst es unter **Einstellungen** anders ein. |
 | In OpenProject nicht gefunden | Das Arbeitspaket wurde gelöscht oder verschoben. MSOPx sendet diese Zeile nicht. Markiere sie unter **Senden** und klicke auf **Verknüpfung lösen**, dann bietet MSOPx an, das Arbeitspaket neu anzulegen. |
-| Nicht in diesem Plan | Das Arbeitspaket hat keinen Vorgang mehr oder gehört zu einem anderen Plan. MSOPx ändert es nicht. |
+| Nicht in diesem Plan | Das Arbeitspaket hat keinen Vorgang mehr oder gehört zu einem anderen Plan. MSOPx ändert es nicht. Diese Zeilen blendest du mit dem Kontrollkästchen unter der Tabelle ein. |
+
+**Gehört inzwischen zu einem anderen Plan:** Das passiert, wenn du dieselben Arbeitspakete in einen zweiten Plan importierst. MSOPx wählt solche Zeilen nicht aus. Wählst du sie selbst aus und sendest, gehören die Arbeitspakete wieder zu diesem Plan, und der andere verliert die Zuordnung.
+
+**In OpenProject öffnen** zeigt das Arbeitspaket des markierten Vorgangs im Browser.
 
 ### Aufwand
 
@@ -98,18 +102,18 @@ Würden sich dadurch Termine verschieben, nimmt MSOPx die Übernahme zurück und
 
 OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der Dauer. Dieselbe Zahl kann also Unterschiedliches bedeuten.
 
-Gebuchte Zeiten stehen als Stunden im gewählten Zahlenfeld, bei übergeordneten Arbeitspaketen einschließlich der untergeordneten. Die Ist-Arbeit in Project ändert MSOPx nicht. Hast du den Plan mit einer Version vor 0.11 verbunden, öffne einmal **Verbinden** und wähle ein Zahlenfeld. Dein OpenProject-Konto muss die Zeiten sehen dürfen.
+Gebuchte Zeiten stehen als Stunden im gewählten Zahlenfeld. MSOPx nennt es **Gebuchte Zeit (OpenProject)**, außer du hast ihm schon einen eigenen Namen gegeben. Zum Anzeigen klicke in der Tabelle auf **Neue Spalte hinzufügen** und wähle diesen Namen. Bei übergeordneten Arbeitspaketen sind die untergeordneten eingerechnet. Die Ist-Arbeit in Project ändert MSOPx nicht. Hast du den Plan mit einer Version vor 0.11 verbunden, öffne einmal **Verbinden** und wähle ein Zahlenfeld. Dein OpenProject-Konto muss die Zeiten sehen dürfen.
 
 ## Einstellungen
 
 Unter **Einstellungen** legst du für jedes Feld fest, ob MSOPx es abgleicht und wer bei Konflikten gewinnt. Die Einstellungen gelten für diesen Plan und werden mit ihm gespeichert. Speichere den Plan danach.
 
 - **Abgleichen aus:** Das Feld bleibt auf beiden Seiten unverändert. Neue Arbeitspakete bekommen trotzdem Name, Typ und Gliederung, aber zum Beispiel keine Termine, wenn diese ausgeschaltet sind.
-- **OpenProject gewinnt:** Wurde der Wert dort geändert, bleibt er stehen. Auch der Plan ändert sich nicht, die Vorschau zeigt einen Hinweis. Die übrigen Felder sendet MSOPx wie gewohnt.
+- **OpenProject gewinnt:** Wurde der Wert dort geändert, bleibt er stehen. Auch der Plan ändert sich nicht, unter **Senden** steht ein Hinweis. Die übrigen Felder sendet MSOPx wie gewohnt.
 - **Beziehungen brauchen Termine:** Schaltest du Termine aus, schalte auch Beziehungen aus.
 - **Gebuchte Zeiten** schaltest du unter **Verbinden** mit dem Zahlenfeld ab.
 
-Vorschau, Senden und Holen zeigen an, was von den Vorgaben abweicht. **Vorgaben wiederherstellen** und **Speichern** setzt alles zurück.
+Senden und Holen zeigen an, was von den Vorgaben abweicht. **Vorgaben wiederherstellen** und **Speichern** setzt alles zurück.
 
 ## Wenn etwas nicht klappt
 

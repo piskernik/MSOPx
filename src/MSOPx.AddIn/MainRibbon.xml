@@ -3,13 +3,15 @@
   <ribbon>
     <tabs>
       <tab id="MSOPxTab" getLabel="GetLabel">
-        <group id="MSOPxGroup" getLabel="GetLabel">
+        <group id="MSOPxSyncGroup" getLabel="GetLabel">
+          <button id="MSOPxSendButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="ExportSharePointList" onAction="OnSendClick" />
+          <button id="MSOPxPullButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="ImportSharePointList" onAction="OnPullClick" />
+          <button id="MSOPxOpenButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="WebPagePreview" onAction="OnOpenClick" />
+        </group>
+        <group id="MSOPxSetupGroup" getLabel="GetLabel">
           <button id="MSOPxConnectButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="HyperlinkInsert" onAction="OnConnectClick" />
-          <button id="MSOPxResourcesButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="DistributionListSelectMembers" onAction="OnResourcesClick" />
-          <button id="MSOPxSettingsButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="PropertySheet" onAction="OnSettingsClick" />
-          <button id="MSOPxPreviewButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="FindDialog" onAction="OnPreviewClick" />
-          <button id="MSOPxSendButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="Refresh" onAction="OnSendClick" />
-          <button id="MSOPxPullButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="ImportSavedImports" onAction="OnPullClick" />
+          <button id="MSOPxResourcesButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="ResourcesAssign" onAction="OnResourcesClick" />
+          <button id="MSOPxSettingsButton" getLabel="GetLabel" getScreentip="GetScreentip" size="large" imageMso="AdministrationHome" onAction="OnSettingsClick" />
         </group>
       </tab>
     </tabs>

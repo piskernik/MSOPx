@@ -254,6 +254,9 @@ namespace MSOPx.Core
 
         /// <summary>Changed in OpenProject, and by the settings OpenProject wins. See <see cref="SyncWarning.Field"/>.</summary>
         KeptInOpenProject,
+
+        /// <summary>Another plan has claimed the work package since the last sync. Sending takes it back.</summary>
+        LinkTakenOver,
     }
 
     /// <summary>The user interface turns the code into a localized text.</summary>

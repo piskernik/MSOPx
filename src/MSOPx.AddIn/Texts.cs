@@ -16,6 +16,13 @@ namespace MSOPx.AddIn
 
         public static string Format(string key, params object[] values) => string.Format(Get(key), values);
 
+        /// <summary>The number is {0}. For 1 the text with the suffix "_One" is used if there is one.</summary>
+        public static string Count(string key, int number, params object[] more)
+        {
+            string text = (number == 1 ? Resources.ResourceManager.GetString(key + "_One") : null) ?? Get(key);
+            return string.Format(text, new object[] { number }.Concat(more).ToArray());
+        }
+
         public static string Of(OpenProjectException error)
         {
             string text = Get("Error_" + error.Kind);

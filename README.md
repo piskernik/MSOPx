@@ -6,11 +6,12 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 - **Get** status, progress and spent time back into the plan
 - **Import** an existing OpenProject project once into an empty plan
 - **Settings** per plan: which fields are compared and who wins conflicts
-- Every change is shown in a preview before anything is written
+- Every change is shown before anything is written
+- **Open in OpenProject** jumps from a task to its work package
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.12.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.13.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
 

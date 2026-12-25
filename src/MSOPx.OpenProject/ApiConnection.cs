@@ -96,7 +96,7 @@ namespace MSOPx.OpenProject
         internal static OpenProjectException Unexpected(string message, int? status = null, Exception? inner = null) =>
             new OpenProjectException(OpenProjectErrorKind.UnexpectedResponse, message, status, inner: inner);
 
-        private static Uri ParseInstanceUrl(string text)
+        internal static Uri ParseInstanceUrl(string text)
         {
             if (!Uri.TryCreate((text ?? "").Trim(), UriKind.Absolute, out Uri? url)
                 || !(url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && url.IsLoopback))

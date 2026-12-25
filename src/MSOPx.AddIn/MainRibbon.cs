@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+using MSOPx.OpenProject;
 using MSProject = Microsoft.Office.Interop.MSProject;
 using Office = Microsoft.Office.Core;
 
@@ -39,11 +40,8 @@ namespace MSOPx.AddIn
 
         public void OnConnectClick(Office.IRibbonControl control) => Run(project => Connect(project));
 
-        public void OnPreviewClick(Office.IRibbonControl control) => Run(project => Compare(project,
-            (settings, token) => new SyncDialog(project, settings, token, canSend: false)));
-
         public void OnSendClick(Office.IRibbonControl control) => Run(project => Compare(project,
-            (settings, token) => new SyncDialog(project, settings, token, canSend: true)));
+            (settings, token) => new SyncDialog(project, settings, token)));
 
         public void OnPullClick(Office.IRibbonControl control) => Run(project => Compare(project,
             (settings, token) => project.Tasks.Count == 0
@@ -55,6 +53,31 @@ namespace MSOPx.AddIn
 
         public void OnSettingsClick(Office.IRibbonControl control) => Run(project => Compare(project,
             (settings, token) => new SettingsDialog(project, settings)));
+
+        public void OnOpenClick(Office.IRibbonControl control) => Run(project =>
+        {
+            ConnectionSettings settings = ConnectionSettings.Read(project);
+            int? id = settings == null ? null : ProjectAdapter.SelectedWorkPackage(project, settings.Fields);
+            if (id == null)
+            {
+                Show(Texts.Get("NothingToOpen"), MessageBoxIcon.Information);
+                return;
+            }
+
+            Uri address;
+            try
+            {
+                address = OpenProjectClient.WorkPackageUrl(settings.Url, id.Value);
+            }
+            catch (ArgumentException)
+            {
+                // Windows would start anything that a prepared plan names here.
+                Show(Texts.Get("InvalidAddress"), MessageBoxIcon.Warning);
+                return;
+            }
+
+            Process.Start(address.AbsoluteUri)?.Dispose();
+        });
 
         private static bool Connect(MSProject.Project project)
         {

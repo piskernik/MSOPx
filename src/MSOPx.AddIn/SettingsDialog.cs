@@ -121,6 +121,9 @@ namespace MSOPx.AddIn
 
             _grid.AllowUserToAddRows = _grid.AllowUserToDeleteRows = _grid.AllowUserToResizeRows = false;
             _grid.RowHeadersVisible = false;
+
+            // The default is too low for larger fonts and cuts off letters such as "g".
+            _grid.RowTemplate.Height = Font.Height * 5 / 4;
             _grid.BackgroundColor = SystemColors.Window;
             _grid.EditMode = DataGridViewEditMode.EditOnEnter;
             _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;

@@ -63,6 +63,76 @@ public class PreviewTests
     }
 
     [Fact]
+    public void Only_work_packages_of_other_plans_are_orphans()
+    {
+        PlanTask old = _world.Task("Old", 4, 5);
+        _world.Send();
+        _world.Plan.Tasks.Remove(old);
+        _world.Task("A", 4, 5);
+
+        Assert.Equal([false, true], Rows().Select(r => r.IsOrphan));
+    }
+
+    [Fact]
+    public void Work_package_taken_over_by_another_plan_is_not_selected()
+    {
+        PlanTask a = _world.Task("A", 4, 5), b = _world.Task("B", 6, 7), c = _world.Task("C", 6, 7);
+        _world.Send();
+        TakeOver(a);
+        _world.Link(a, b);
+        c.Name = "Changed";
+
+        IReadOnlyList<PreviewRow> rows = Rows();
+
+        Assert.All(rows, r => Assert.True(r.CanSelect));
+        Assert.Equal([("A", false), ("Changed", true), ("B", false)], rows.Select(r => (r.Title, r.SelectedByDefault)));
+        Assert.Equal(WarningCode.LinkTakenOver, Assert.Single(rows[0].Warnings).Code);
+    }
+
+    [Fact]
+    public void Taking_a_work_package_back_is_possible()
+    {
+        PlanTask a = _world.Task("A", 4, 5);
+        _world.Send();
+        TakeOver(a);
+
+        _world.Send();
+
+        Assert.Empty(Rows());
+    }
+
+    [Fact]
+    public void Unfinished_import_is_still_selected()
+    {
+        // The import stores the state before it marks the work package, which still carries the old GUID.
+        PlanTask a = _world.Task("A", 4, 5);
+        _world.Send();
+        _world.Wp(a).MspGuid = SyncState.FormatGuid(Guid.NewGuid());
+
+        PreviewRow row = Assert.Single(Rows());
+
+        Assert.True(row.SelectedByDefault);
+        Assert.Empty(row.Warnings);
+    }
+
+    [Fact]
+    public void Emptied_guid_is_no_other_plan()
+    {
+        PlanTask a = _world.Task("A", 4, 5);
+        _world.Send();
+        _world.Wp(a).MspGuid = null;
+        _world.Wp(a).LockVersion++;
+
+        Assert.True(Assert.Single(Rows()).SelectedByDefault);
+    }
+
+    private void TakeOver(PlanTask task)
+    {
+        _world.Wp(task).MspGuid = SyncState.FormatGuid(Guid.NewGuid());
+        _world.Wp(task).LockVersion++;
+    }
+
+    [Fact]
     public void Nothing_to_do_gives_no_rows()
     {
         _world.Task("A", 4, 5);

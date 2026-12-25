@@ -27,7 +27,7 @@ namespace MSOPx.AddIn
 
         private ImportDialog(MSProject.Project project, ConnectionSettings settings, string token, Button selectAll, Button import)
             : base(project, settings, token, "ImportTitle", true,
-                new[] { ("Task", 38), ("Type", 12), ("Start", 11), ("Finish", 11), ("Warning", 38) }, selectAll, import)
+                new[] { ("Task", 38), ("Type", 12), ("Start", 11), ("Finish", 11), ("Warning", 38) }, null, selectAll, import)
         {
             _selectAll = selectAll;
             _import = import;
@@ -71,7 +71,7 @@ namespace MSOPx.AddIn
             }
 
             Message = _plan.Rows.Count == 0 ? Texts.Get("NothingToImport")
-                : Texts.Format("ImportFound", _plan.Rows.Count, _plan.Rows.Count(r => r.SelectedByDefault))
+                : Texts.Count("ImportFound", _plan.Rows.Count, _plan.Rows.Count(r => r.SelectedByDefault))
                     + Environment.NewLine + Texts.Get("ImportMeaning");
         }
 
@@ -123,20 +123,20 @@ namespace MSOPx.AddIn
             _plan = null;
             Grid.Rows.Clear();
 
-            string message = Texts.Format("Imported", result.Created);
+            string message = Texts.Count("Imported", result.Created);
             if (result.Manual > 0)
             {
-                message += " " + Texts.Format("ImportedManually", result.Manual);
+                message += " " + Texts.Count("ImportedManually", result.Manual);
             }
 
             if (result.Deviating > 0)
             {
-                message += " " + Texts.Format("ImportDeviating", result.Deviating);
+                message += " " + Texts.Count("ImportDeviating", result.Deviating);
             }
 
             if (result.FailedLinks > 0)
             {
-                message += " " + Texts.Format("ImportLinksRefused", result.FailedLinks);
+                message += " " + Texts.Count("ImportLinksRefused", result.FailedLinks);
             }
 
             bool linked = false;
