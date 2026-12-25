@@ -460,7 +460,7 @@
     <value>OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der Dauer. Dieselbe Zahl kann also Unterschiedliches bedeuten.</value>
   </data>
   <data name="NothingToPull" xml:space="preserve">
-    <value>Status und Fortschritt sind aktuell.</value>
+    <value>Im Plan ist alles aktuell.</value>
   </data>
   <data name="Pulled" xml:space="preserve">
     <value>{0} Änderungen übernommen. Strg+Z in Project macht sie in einem Schritt rückgängig.</value>
@@ -469,7 +469,7 @@
     <value>Würde Termine verschieben: Bei 0 % verliert der Vorgang seinen Ist-Anfang.</value>
   </data>
   <data name="PullUndone" xml:space="preserve">
-    <value>Es wurde nichts übernommen, weil sich Termine verschoben hätten. {0} Zeilen sind jetzt abgewählt. Den Rest kannst du übernehmen.</value>
+    <value>Es wurde nichts übernommen. {0} Zeilen sind jetzt abgewählt, der Grund steht beim Hinweis. Den Rest kannst du übernehmen.</value>
   </data>
   <data name="UndoLabel" xml:space="preserve">
     <value>MSOPx: Holen aus OpenProject</value>
@@ -478,7 +478,7 @@
     <value>Protokolldatei zeigen</value>
   </data>
   <data name="NothingLinked" xml:space="preserve">
-    <value>In diesem Plan ist noch kein Vorgang mit einem Arbeitspaket verknüpft. Sende die Vorgänge zuerst, um Status und Fortschritt abzugleichen.</value>
+    <value>In diesem Plan ist noch kein Vorgang mit einem Arbeitspaket verknüpft. Sende die Vorgänge zuerst.</value>
   </data>
   <data name="ImportTitle" xml:space="preserve">
     <value>Importieren aus {0}</value>
@@ -607,6 +607,72 @@ Nein: Die Vorgänge gelten als neu, „Senden“ würde neue Arbeitspakete anleg
   </data>
   <data name="UndoHint" xml:space="preserve">
     <value>Strg+Z in Project macht alles in einem Schritt rückgängig.</value>
+  </data>
+  <data name="PullNotSelected" xml:space="preserve">
+    <value>{0} davon sind nicht ausgewählt, siehe Hinweis.</value>
+  </data>
+  <data name="PullNotSelected_One" xml:space="preserve">
+    <value>Eine davon ist nicht ausgewählt, siehe Hinweis.</value>
+  </data>
+  <data name="Obstacle_HasStarted" xml:space="preserve">
+    <value>Der Vorgang hat schon begonnen. Termine bitte im Plan ändern.</value>
+  </data>
+  <data name="Obstacle_DatesMissing" xml:space="preserve">
+    <value>In OpenProject fehlt ein Termin. Project braucht beide.</value>
+  </data>
+  <data name="Obstacle_MilestoneDiffers" xml:space="preserve">
+    <value>Nur auf einer Seite ein Meilenstein. Termine bitte im Plan ändern.</value>
+  </data>
+  <data name="Obstacle_SeveralResources" xml:space="preserve">
+    <value>Der Vorgang hat mehrere Ressourcen. Bitte im Plan ändern.</value>
+  </data>
+  <data name="Obstacle_PersonNotMapped" xml:space="preserve">
+    <value>Die Person ist unter „Ressourcen“ keiner oder mehreren Ressourcen zugeordnet.</value>
+  </data>
+  <data name="Obstacle_EffortNeeded" xml:space="preserve">
+    <value>Solange eine Ressource zugeordnet ist, braucht Project einen Aufwand.</value>
+  </data>
+  <data name="Obstacle_OutlineOfPlan" xml:space="preserve">
+    <value>Die Gliederung übernimmt MSOPx nicht. Bitte im Plan verschieben, sonst stellt „Senden“ die alte wieder her.</value>
+  </data>
+  <data name="ChangedInPlanToo" xml:space="preserve">
+    <value>Auch im Plan geändert. Übernehmen ersetzt den Wert im Plan.</value>
+  </data>
+  <data name="AddsEffort" xml:space="preserve">
+    <value>Der Vorgang hat keinen Aufwand. Project trägt dann selbst einen ein (Dauer × 100 %).</value>
+  </data>
+  <data name="DatesMeaning" xml:space="preserve">
+    <value>Kann andere Vorgänge mitverschieben. MSOPx fragt dann vorher nach.</value>
+  </data>
+  <data name="DateNotReachable" xml:space="preserve">
+    <value>Project lässt diesen Termin nicht zu, zum Beispiel wegen eines Vorgängers oder eines arbeitsfreien Tages.</value>
+  </data>
+  <data name="WouldChangeDuration" xml:space="preserve">
+    <value>Würde Dauer oder Termine ändern, zum Beispiel weil schon mehr geleistet ist oder die Ressource nicht verfügbar ist.</value>
+  </data>
+  <data name="PushQuestion" xml:space="preserve">
+    <value>{0} weitere Vorgänge verschieben sich mit:</value>
+  </data>
+  <data name="PushQuestion_One" xml:space="preserve">
+    <value>Ein weiterer Vorgang verschiebt sich mit:</value>
+  </data>
+  <data name="WouldLoseActualWork" xml:space="preserve">
+    <value>Eingetragene Ist-Arbeit ginge verloren. Bitte die Ressource im Plan zuordnen.</value>
+  </data>
+  <data name="PushTake" xml:space="preserve">
+    <value>Trotzdem übernehmen?</value>
+  </data>
+  <data name="AndMore" xml:space="preserve">
+    <value>… und {0} weitere</value>
+  </data>
+  <data name="NothingTaken" xml:space="preserve">
+    <value>Es wurde nichts übernommen.</value>
+  </data>
+  <data name="Import_PersonNotMapped" xml:space="preserve">
+    <value>Die zugewiesene Person ist unter „Ressourcen“ keiner oder mehreren Ressourcen zugeordnet und wird nicht übernommen.</value>
+  </data>
+  <data name="Import_PersonNeedsEffort" xml:space="preserve">
+    <value>Ohne Aufwand wird die zugewiesene Person nicht übernommen. Project würde sonst selbst einen eintragen.</value>
   </data>
   <data name="ImportSave" xml:space="preserve">
     <value>Bitte den Plan speichern, damit die Verknüpfungen erhalten bleiben.</value>
@@ -764,11 +830,14 @@ Nein: Die Vorgänge gelten als neu, „Senden“ würde neue Arbeitspakete anleg
   <data name="DirectionSend" xml:space="preserve">
     <value>Senden</value>
   </data>
+  <data name="DirectionBoth" xml:space="preserve">
+    <value>Senden, auf Wunsch holen</value>
+  </data>
   <data name="DirectionGet" xml:space="preserve">
     <value>Holen</value>
   </data>
   <data name="SettingsHint" xml:space="preserve">
-    <value>Ausgeschaltete Felder bleiben auf beiden Seiten unverändert. Neue Arbeitspakete bekommen trotzdem Name, Typ und Gliederung. Gewinnt OpenProject, bleibt der Wert dort stehen, der Plan ändert sich nicht. Gebuchte Zeiten schaltest du unter „Verbinden“ mit dem Zahlenfeld.</value>
+    <value>Ausgeschaltete Felder bleiben auf beiden Seiten unverändert. Neue Arbeitspakete bekommen trotzdem Name, Typ und Gliederung. Gewinnt OpenProject, bleibt der Wert dort stehen. In den Plan kommt er nur über „Holen“. Gebuchte Zeiten schaltest du unter „Verbinden“ mit dem Zahlenfeld.</value>
   </data>
   <data name="RelationsNeedDates" xml:space="preserve">
     <value>Beziehungen brauchen Termine: OpenProject verschiebt die Nachfolger, und ohne Termine könnte MSOPx sie nicht zurücksetzen. Schalte Termine ein oder Beziehungen aus.</value>
@@ -816,7 +885,7 @@ Nein: Die Vorgänge gelten als neu, „Senden“ würde neue Arbeitspakete anleg
     <value>1 Änderung übernommen. Strg+Z in Project macht sie rückgängig.</value>
   </data>
   <data name="PullUndone_One" xml:space="preserve">
-    <value>Es wurde nichts übernommen, weil sich Termine verschoben hätten. 1 Zeile ist jetzt abgewählt. Den Rest kannst du übernehmen.</value>
+    <value>Es wurde nichts übernommen. 1 Zeile ist jetzt abgewählt, der Grund steht beim Hinweis. Den Rest kannst du übernehmen.</value>
   </data>
   <data name="ImportFound_One" xml:space="preserve">
     <value>1 Arbeitspaket, davon {1} ausgewählt. Noch wurde nichts geändert.</value>

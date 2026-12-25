@@ -37,6 +37,12 @@ namespace MSOPx.Core
 
         /// <summary>It had a task before.</summary>
         DeletedInPlan,
+
+        /// <summary>No resource of the plan is mapped to the assigned person, or more than one.</summary>
+        PersonNotMapped,
+
+        /// <summary>There is a resource, but Project would set an effort OpenProject does not have.</summary>
+        PersonNeedsEffort,
     }
 
     /// <summary>A work package that can become a task.</summary>
@@ -48,7 +54,7 @@ namespace MSOPx.Core
             Level = level;
             IsSummary = isSummary;
             IsMilestone = isMilestone;
-            Name = new string(workPackage.Subject.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+            Name = CleanName(workPackage.Subject);
 
             // Project needs both dates.
             Start = workPackage.StartDate ?? workPackage.DueDate;
@@ -66,6 +72,12 @@ namespace MSOPx.Core
         /// <summary>The task of the plan it goes below. Null for the top level and for children of other rows.</summary>
         public Guid? ParentTaskGuid { get; internal set; }
 
+        /// <summary>Planned effort to take over, null if there is none.</summary>
+        public decimal? EstimatedHours { get; internal set; }
+
+        /// <summary>The resource to assign, null if there is none.</summary>
+        public Guid? ResourceGuid { get; internal set; }
+
         /// <summary>Why the plan has no task for it. Null when importing into an empty plan.</summary>
         public SyncAction? Reason { get; internal set; }
 
@@ -80,6 +92,27 @@ namespace MSOPx.Core
         public IReadOnlyCollection<ImportNotice> Notices => NoticeSet;
 
         internal SortedSet<ImportNotice> NoticeSet { get; } = new SortedSet<ImportNotice>();
+
+        /// <summary>The state to store in the new task.</summary>
+        public SyncState StateFor(PlanTask task)
+        {
+            var taken = new HashSet<PlanField>();
+            if (EstimatedHours != null)
+            {
+                taken.Add(PlanField.Effort);
+            }
+
+            if (ResourceGuid != null)
+            {
+                taken.Add(PlanField.Assignee);
+            }
+
+            return SyncState.For(task, WorkPackage, null).With(taken, WorkPackage);
+        }
+
+        /// <summary>Project rejects control characters in names.</summary>
+        internal static string CleanName(string subject) =>
+            new string(subject.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
     }
 
     /// <summary>Finish-to-start link.</summary>
@@ -118,11 +151,15 @@ namespace MSOPx.Core
 
         /// <summary>Everything, for an empty plan.</summary>
         /// <param name="milestoneTypes">All types OpenProject treats as milestones.</param>
-        public static ImportPlan Compute(RemoteSnapshot remote, TypeMapping types, ISet<int> milestoneTypes)
+        public static ImportPlan Compute(RemoteSnapshot remote, TypeMapping types, ISet<int> milestoneTypes,
+            PlanSnapshot? snapshot = null, SyncOptions? options = null)
         {
+            snapshot = snapshot ?? new PlanSnapshot();
+            options = options ?? new SyncOptions();
             var plan = new ImportPlan();
             plan.AddRows(remote.WorkPackages, types, milestoneTypes, remote.Calendar, row =>
             {
+                SetEffortAndPerson(row, snapshot, options);
                 if (row.Level == 1 && row.WorkPackage.ParentId != null)
                 {
                     row.NoticeSet.Add(ImportNotice.ParentElsewhere);
@@ -134,8 +171,10 @@ namespace MSOPx.Core
 
         /// <summary>The work packages without a task, for a plan that already has some.</summary>
         /// <param name="milestoneTypes">All types OpenProject treats as milestones.</param>
-        public static ImportPlan ComputeMissing(PlanSnapshot snapshot, RemoteSnapshot remote, TypeMapping types, ISet<int> milestoneTypes)
+        public static ImportPlan ComputeMissing(PlanSnapshot snapshot, RemoteSnapshot remote, TypeMapping types,
+            ISet<int> milestoneTypes, SyncOptions? options = null)
         {
+            options = options ?? new SyncOptions();
             var linker = new TaskLinker(snapshot, remote);
             var tasks = new Dictionary<int, PlanTask>();
             var unsentNames = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
@@ -157,6 +196,7 @@ namespace MSOPx.Core
             plan.AddRows(remote.WorkPackages.Where(w => reasons.ContainsKey(w.Id)).ToList(), types, milestoneTypes, remote.Calendar, row =>
             {
                 row.Reason = reasons[row.WorkPackage.Id];
+                SetEffortAndPerson(row, snapshot, options);
                 if (row.Reason == SyncAction.DeletedInPlan)
                 {
                     // The GUID is the one of the deleted task.
@@ -223,6 +263,32 @@ namespace MSOPx.Core
             }
         }
 
+        private static void SetEffortAndPerson(ImportRow row, PlanSnapshot plan, SyncOptions options)
+        {
+            if (row.IsSummary)
+            {
+                return;
+            }
+
+            if (options.Settings.IsSynced(PlanField.Effort) && !row.IsMilestone && row.WorkPackage.EstimatedHours > 0)
+            {
+                row.EstimatedHours = row.WorkPackage.EstimatedHours;
+            }
+
+            if (options.Settings.IsSynced(PlanField.Assignee) && row.WorkPackage.AssigneeId is int person)
+            {
+                Guid? resource = options.ResourceFor(person, plan);
+                if (resource != null && (row.IsMilestone || row.EstimatedHours != null))
+                {
+                    row.ResourceGuid = resource;
+                }
+                else
+                {
+                    row.NoticeSet.Add(resource == null ? ImportNotice.PersonNotMapped : ImportNotice.PersonNeedsEffort);
+                }
+            }
+        }
+
         private void MarkExtraRows()
         {
             var shown = new HashSet<int>();
@@ -267,18 +333,22 @@ namespace MSOPx.Core
                 if (WorkPackageLink.IdOf(task) is int id
                     && _byId.TryGetValue(id, out ImportRow? row) && row.Finish != null)
                 {
-                    DateTime? finish = task.IsMilestone ? task.Finish?.Date : SyncDiff.FinishDay(task);
-                    DateTime? start = task.IsMilestone ? finish : task.Start?.Date;
-                    if (start != row.Start || finish != row.Finish)
+                    if (SyncDiff.DaysOf(task) != (row.Start, row.Finish))
                     {
                         deviating.Add(task.Guid);
                     }
                 }
             }
 
-            var pushed = new HashSet<Guid>(plan.Links.Where(l => deviating.Contains(l.PredecessorGuid)).Select(l => l.SuccessorGuid));
-            List<Guid> causes = deviating.Where(g => !pushed.Contains(g)).ToList();
-            return causes.Count > 0 ? causes : deviating.ToList();
+            return WithoutPushed(deviating, plan);
+        }
+
+        /// <summary>Leaves out tasks that may only have been pushed by another one of the set.</summary>
+        internal static IReadOnlyList<Guid> WithoutPushed(ISet<Guid> tasks, PlanSnapshot plan)
+        {
+            var pushed = new HashSet<Guid>(plan.Links.Where(l => tasks.Contains(l.PredecessorGuid)).Select(l => l.SuccessorGuid));
+            List<Guid> causes = tasks.Where(g => !pushed.Contains(g)).ToList();
+            return causes.Count > 0 ? causes : tasks.ToList();
         }
 
         /// <summary>

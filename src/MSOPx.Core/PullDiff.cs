@@ -31,7 +31,10 @@ namespace MSOPx.Core
         public double? NewSpentHours { get; }
     }
 
-    /// <summary>Compares the fields led by OpenProject: progress, status and spent time.</summary>
+    /// <summary>
+    /// Compares the fields led by OpenProject (progress, status and spent time) and finds what was changed there
+    /// in the other fields.
+    /// </summary>
     public static class PullDiff
     {
         /// <summary>False if there is nothing to compare, for example in a new plan.</summary>
@@ -68,6 +71,140 @@ namespace MSOPx.Core
             }
 
             return items;
+        }
+
+        /// <summary>
+        /// Fields led by Project that hold another value in OpenProject than after the last sync and than the plan now.
+        /// Tasks in the order of the plan, one entry per field.
+        /// </summary>
+        public static IReadOnlyList<PullChange> ComputeChanges(PlanSnapshot plan, RemoteSnapshot remote, SyncOptions options)
+        {
+            var linker = new TaskLinker(plan, remote);
+            Dictionary<Guid, PlanTask> tasks = plan.Tasks.ToDictionary(t => t.Guid);
+            var changes = new List<PullChange>();
+            foreach (PlanTask task in plan.Tasks.Where(SyncDiff.IsSynced))
+            {
+                // Without a state there is no evidence of a change in OpenProject.
+                if (!linker.Linked.TryGetValue(task.Guid, out RemoteWorkPackage? wp) || !(TaskLinker.StateOf(task) is SyncState state))
+                {
+                    continue;
+                }
+
+                RemoteWorkPackage own = ValuesOf(task, wp, tasks, linker, options);
+                void Add(PlanField field, bool differs, PullObstacle? obstacle = null, Guid? resource = null, bool addsEffort = false)
+                {
+                    if (differs && options.Settings.IsSynced(field) && state.IsForeign(field, wp))
+                    {
+                        changes.Add(new PullChange(task, wp, field, !state.Knows(field, own), obstacle, resource, addsEffort));
+                    }
+                }
+
+                Add(PlanField.Name, own.Subject != wp.Subject);
+                Add(PlanField.Outline, own.ParentId != wp.ParentId, PullObstacle.OutlineOfPlan);
+                if (task.IsSummary)
+                {
+                    // OpenProject derives the dates, and adds the effort to that of the children.
+                    continue;
+                }
+
+                Add(PlanField.Dates, own.StartDate != wp.StartDate || own.DueDate != wp.DueDate,
+                    task.HasStarted || task.PercentComplete > 0 ? PullObstacle.HasStarted
+                    : wp.StartDate == null || wp.DueDate == null ? PullObstacle.DatesMissing
+                    : task.IsMilestone != wp.IsMilestone ? PullObstacle.MilestoneDiffers : (PullObstacle?)null);
+
+                bool comparesPeople = options.Assignees.Count > 0 && options.Settings.IsSynced(PlanField.Assignee);
+                bool removesPerson = comparesPeople && task.Assignments.Count == 1 && wp.AssigneeId == null
+                    && state.IsForeign(PlanField.Assignee, wp);
+                bool hasNewEffort = wp.EstimatedHours > 0 && options.Settings.IsSynced(PlanField.Effort);
+
+                // With an effort, a milestone would become a task.
+                Add(PlanField.Effort, !task.IsMilestone && (own.EstimatedHours ?? 0) != (wp.EstimatedHours ?? 0),
+                    task.Assignments.Count > 0 && !(wp.EstimatedHours > 0) && !removesPerson ? PullObstacle.EffortNeeded : (PullObstacle?)null);
+                if (comparesPeople)
+                {
+                    Guid? resource = wp.AssigneeId is int person ? options.ResourceFor(person, plan) : null;
+                    Add(PlanField.Assignee, own.AssigneeId != wp.AssigneeId,
+                        task.Assignments.Count > 1 ? PullObstacle.SeveralResources
+                        : wp.AssigneeId != null && resource == null ? PullObstacle.PersonNotMapped : (PullObstacle?)null, resource,
+                        task.Assignments.Count == 0 && task.WorkMinutes <= 0 && !task.IsMilestone && !hasNewEffort);
+                }
+            }
+
+            return changes;
+        }
+
+        /// <summary>What to store in the task once the changes, all of this task, are part of the plan.</summary>
+        public static string StateAfter(PlanTask task, IEnumerable<PullChange> taken)
+        {
+            List<PullChange> changes = taken.ToList();
+            return TaskLinker.StateOf(task)!
+                .With(new HashSet<PlanField>(changes.Select(c => c.Field)), changes[0].WorkPackage).ToString();
+        }
+
+        /// <summary>
+        /// The changed dates Project did not accept, for example because of a predecessor or a day off. Tasks that may
+        /// only have been pushed by another one of them are left out.
+        /// </summary>
+        /// <param name="plan">The plan after applying the changes.</param>
+        public static IReadOnlyList<PullChange> FindUnreachable(IEnumerable<PullChange> changes, PlanSnapshot plan)
+        {
+            Dictionary<Guid, PlanTask> tasks = plan.Tasks.ToDictionary(t => t.Guid);
+            List<PullChange> missed = changes.Where(c => c.Field == PlanField.Dates
+                && SyncDiff.DaysOf(tasks[c.Task.Guid]) != (c.NewStart, c.NewFinish)).ToList();
+            var causes = new HashSet<Guid>(ImportPlan.WithoutPushed(new HashSet<Guid>(missed.Select(c => c.Task.Guid)), plan));
+            return missed.Where(c => causes.Contains(c.Task.Guid)).ToList();
+        }
+
+        /// <summary>The tasks that get other dates although the user has not chosen them. Without summaries.</summary>
+        public static IReadOnlyList<PlanMove> FindPushed(IEnumerable<PullChange> changes, PlanSnapshot before, PlanSnapshot after)
+        {
+            var chosen = new HashSet<Guid>(changes.Where(c => c.Field == PlanField.Dates).Select(c => c.Task.Guid));
+            Dictionary<Guid, PlanTask> old = before.Tasks.ToDictionary(t => t.Guid);
+            return after.Tasks.Where(t => !t.IsSummary && !chosen.Contains(t.Guid) && old.TryGetValue(t.Guid, out PlanTask? was)
+                && (was.Start != t.Start || was.Finish != t.Finish)).Select(t => new PlanMove(old[t.Guid], t)).ToList();
+        }
+
+        /// <summary>Changes of effort and person to leave out because applying them moved dates.</summary>
+        /// <param name="moved">All tasks whose dates changed while applying <paramref name="changes"/>.</param>
+        public static IReadOnlyList<PullChange> FindCulprits(IEnumerable<PullChange> changes, ISet<Guid> moved)
+        {
+            if (moved.Count == 0)
+            {
+                return Array.Empty<PullChange>();
+            }
+
+            List<PullChange> suspects = changes.Where(c => c.Field == PlanField.Effort || c.Field == PlanField.Assignee).ToList();
+            List<PullChange> direct = suspects.Where(c => moved.Contains(c.Task.Guid)).ToList();
+            return direct.Count > 0 ? direct : suspects;
+        }
+
+        /// <summary>The values of the plan in the form of OpenProject, for the fields that can be compared.</summary>
+        private static RemoteWorkPackage ValuesOf(PlanTask task, RemoteWorkPackage wp, IReadOnlyDictionary<Guid, PlanTask> tasks,
+            TaskLinker linker, SyncOptions options)
+        {
+            string name = task.Name.Trim();
+            (DateTime? start, DateTime? due) = SyncDiff.DaysOf(task);
+            var values = new RemoteWorkPackage
+            {
+                Subject = name.Length > SyncDiff.MaxSubjectLength && name.StartsWith(wp.Subject, StringComparison.Ordinal)
+                    ? wp.Subject : name,
+                StartDate = start,
+                DueDate = due,
+                EstimatedHours = SyncDiff.HoursOf(task),
+            };
+
+            // A parent without a work package says nothing about where the task belongs in OpenProject.
+            PlanTask? parent = SyncDiff.SyncedParentOf(task, tasks);
+            values.ParentId = parent == null ? null
+                : linker.Linked.TryGetValue(parent.Guid, out RemoteWorkPackage? parentWp) ? parentWp.Id : wp.ParentId;
+            if (task.Assignments.Count > 0)
+            {
+                // The one that is sent. Not mapped: different from everybody.
+                Guid resource = task.Assignments.OrderByDescending(a => a.WorkMinutes).First().ResourceGuid;
+                values.AssigneeId = options.Assignees.TryGetValue(resource, out int person) ? person : 0;
+            }
+
+            return values;
         }
 
         /// <summary>

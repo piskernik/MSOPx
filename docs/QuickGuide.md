@@ -5,9 +5,9 @@ MSOPx keeps a Microsoft Project plan in step with a project in OpenProject. It w
 | Direction | Content |
 |---|---|
 | **Send** (Project → OpenProject) | Tasks, outline, dates, milestones, relations, work, assignee |
-| **Get** (OpenProject → Project) | Status, progress, spent time |
+| **Get** (OpenProject → Project) | Status, progress, spent time, new work packages. On request also names, dates, work and assignees that were changed in OpenProject |
 
-**The plan is maintained in Project.** If the project already exists in OpenProject, you can import it once into an empty plan.
+**The plan is maintained in Project.** Changes made in OpenProject get into the plan only if you select them. If the project already exists in OpenProject, you can import it once into an empty plan.
 
 MSOPx does not transfer costs, baselines or calendars.
 
@@ -51,13 +51,16 @@ MSOPx uses three text fields of each task, `Text28` to `Text30` by default, and 
 2. MSOPx shows all work packages. Choose what the plan should contain and click **Import**. Parents and children are selected and cleared together.
 3. Save the plan. It holds the links to the work packages.
 
-The import takes over outline, dates, milestones, status, progress and relations of the type "follows". The import changes nothing in OpenProject. A work package gets the "MSP GUID" when you first send a change to it.
+The import takes over outline, dates, milestones, work, assignee, status, progress and relations of the type "follows". The import changes nothing in OpenProject. A work package gets the "MSP GUID" when you first send a change to it.
 
 - **Dates stay the same.** If Project would move a task, for example off a weekend, the task is scheduled manually.
+- **Assignees** are taken over only if the plan already has the resource and you have matched it under **Resources**. MSOPx does not create resources. You can also add and match them after the import, then **Get** offers the assignees.
 - **Not selected by default** are work packages without dates and those that already belong to another plan. If you import the latter and send changes to them later, the other plan loses them.
 - **Undo:** Ctrl+Z removes the tasks from the plan. You can import again afterwards.
 
 ## Send
+
+If the project is also edited in OpenProject, click **Get** first. Otherwise **Send** overwrites the changes made there, unless you clear the conflicts.
 
 1. Click **Send** in the ribbon. MSOPx shows all changes and writes nothing yet. If you only want to look, click **Close**.
 2. Clear the rows you do not want to transfer and click **Send** in the dialog.
@@ -67,7 +70,7 @@ Large plans take several minutes. You can cancel at any time and send again late
 
 | Action | Meaning |
 |---|---|
-| Conflict | The work package was also changed in OpenProject. Project wins when you send, unless you clear the row or choose otherwise under **Settings**. |
+| Conflict | The work package was also changed in OpenProject. Project wins when you send, unless you take over the value with **Get** first, clear the row or choose otherwise under **Settings**. |
 | Not found in OpenProject | The work package was deleted or moved. MSOPx does not send this row. Select it under **Send** and click **Remove link**, then MSOPx offers to create the work package again. |
 | New in OpenProject | The work package was added in OpenProject and has never been in this plan. MSOPx does not change it. Use **Get** to add it to the plan. |
 | Deleted from the plan | The task is gone from the plan, the work package still exists. MSOPx does not delete it. Remove it in OpenProject yourself if needed. |
@@ -101,9 +104,22 @@ From then on, **Send** sets the user as assignee.
 
 ## Get
 
-**Get** shows status, progress and spent time from OpenProject for tasks you have already sent or imported. It also shows work packages that are new in OpenProject. **Take over** writes the selected rows to the plan, and **Ctrl+Z** undoes all of it in one step.
+**Get** shows status, progress and spent time from OpenProject for tasks you have already sent or imported. It also shows changed names, dates, work and assignees, and work packages that are new in OpenProject. **Take over** writes the selected rows to the plan, and **Ctrl+Z** undoes all of it in one step.
 
-If this would move dates, MSOPx reverts the change and clears the rows that cause it.
+If progress, work or assignees would move dates, MSOPx reverts the change and clears the rows that cause it.
+
+### Take over changes made in OpenProject
+
+If name, dates, work or assignee were changed in OpenProject since the last sync, each change has a row of its own. **Send** shows what you do not take over as a conflict.
+
+- **Also changed in the plan:** The row is not selected by default. If you take it over, it replaces the value in the plan.
+- **Dates** are always your choice. If they move other tasks along, MSOPx lists these first and asks. If Project does not allow a date, for example because of a predecessor, MSOPx takes over nothing and clears the row. The task gets the constraint "Start No Earlier Than". For tasks that have started, change the dates in the plan yourself.
+- **Work** does not change the duration, and new dates do not change the work. MSOPx takes over no work for milestones and summary tasks.
+- **Assignees** are taken over if the person is matched to exactly one resource under **Resources** and the task has no more than one resource. Work and duration stay. If the task has no work, Project enters some itself (duration × 100%). This is why the row is not selected by default.
+- **Outline:** If a work package was moved in OpenProject, MSOPx only tells you. Move the task in the plan yourself, otherwise **Send** restores the old parent.
+- MSOPx does not get changed types and relations.
+
+When MSOPx asks or rejects a row, it has tried the change and reverted it. Project may then ask on closing whether to save the plan, even if nothing was taken over.
 
 ### Add new work packages to the plan
 
@@ -113,7 +129,7 @@ New work packages are at the end of the table and are not selected by default. S
 - **Existing tasks keep their dates.** If a new task would move them, MSOPx takes over nothing and clears the rows that cause it. It leaves out a relation that would move an existing task and tells you.
 - **"Select new ones" skips**, among others, work packages without dates, those with the name of a task not sent yet, and those that would turn a task into a summary task. The reason is shown under **Note**. You can select them yourself.
 - **Bring back deleted tasks:** show them with the check box below the table. You also find the work packages there after **Ctrl+Z**.
-- Work and assignee are not taken over.
+- **Work and assignee** are included. The assignee only if matched under **Resources** and if the work package has work, because Project would otherwise enter some itself.
 
 OpenProject calculates progress from work or status, Project from duration. The same number can therefore mean different things.
 
@@ -124,7 +140,7 @@ Spent time is stored as hours in the chosen number field. MSOPx names it **Spent
 Under **Settings** you choose for each field whether MSOPx compares it and who wins conflicts. The settings apply to this plan and are stored in it. Save the plan afterwards.
 
 - **Compare off:** The field stays unchanged on both sides. New work packages still get name, type and outline, but no dates, for example, if these are switched off.
-- **OpenProject wins:** If the value was changed there, it stays. The plan does not change either, and **Send** shows a note. MSOPx sends the other fields as usual.
+- **OpenProject wins:** If the value was changed there, it stays when you send, and **Send** shows a note. It gets into the plan only if you take it over with **Get**. MSOPx sends the other fields as usual.
 - **Relations need dates:** If you switch dates off, switch relations off too.
 - **Spent time** is switched off under **Connect** with the number field.
 

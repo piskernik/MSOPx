@@ -231,6 +231,7 @@
     <Compile Include="SyncDialog.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="TaskWriter.cs" />
     <Compile Include="Texts.cs" />
     <Compile Include="TokenStore.cs" />
     <EmbeddedResource Include="MainRibbon.xml" />

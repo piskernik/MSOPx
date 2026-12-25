@@ -17,6 +17,7 @@ namespace MSOPx.AddIn
     {
         private readonly MSProject.Project _project;
         private readonly FieldNumbers _numbers;
+        private readonly TaskWriter _writer;
         private readonly MSProject.PjField _id;
         private readonly MSProject.PjField _status;
         private readonly MSProject.PjField _state;
@@ -33,6 +34,7 @@ namespace MSOPx.AddIn
         {
             _project = project;
             _numbers = numbers;
+            _writer = new TaskWriter(project);
             _id = Field("Text", numbers.Id);
             _status = Field("Text", numbers.Status);
             _state = Field("Text", numbers.State);
@@ -87,6 +89,11 @@ namespace MSOPx.AddIn
         {
             var plan = new PlanSnapshot { MinutesPerDay = (int)Math.Round(_project.HoursPerDay * 60), Ledger = _ledger };
             _uniqueIds.Clear();
+            foreach (KeyValuePair<Guid, string> resource in ReadResources(_project))
+            {
+                plan.Resources[resource.Key] = resource.Value;
+            }
+
             foreach (MSProject.Task task in Tasks())
             {
                 Guid guid = Guid.Parse(task.Guid);
@@ -109,6 +116,7 @@ namespace MSOPx.AddIn
                     Finish = task.Finish as DateTime?,
                     DurationMinutes = ToDouble(task.Duration),
                     PercentComplete = (int)ToDouble(task.PercentComplete),
+                    HasStarted = (object)task.ActualStart is DateTime,
                     WorkPackageIdText = task.GetField(_id),
                     SyncStateText = task.GetField(_state),
                     StatusText = task.GetField(_status),
@@ -168,7 +176,7 @@ namespace MSOPx.AddIn
 
         public void Store(Guid taskGuid, int workPackageId, string syncState)
         {
-            MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[taskGuid]];
+            MSProject.Task task = TaskOf(taskGuid);
             task.SetField(_id, workPackageId.ToString(CultureInfo.InvariantCulture));
             task.SetField(_state, syncState);
             _ledger.Add(workPackageId);
@@ -178,7 +186,7 @@ namespace MSOPx.AddIn
         /// <summary>Removes the link to the work package. The next comparison treats the task as new.</summary>
         public void Unlink(Guid taskGuid)
         {
-            MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[taskGuid]];
+            MSProject.Task task = TaskOf(taskGuid);
             task.SetField(_id, "");
             task.SetField(_state, "");
         }
@@ -230,10 +238,14 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>
-        /// Takes over progress, status and spent time and adds the rows as new tasks, all as a single undo step. If that
-        /// moves any other task, everything is undone: dates are led by Project and must not change here.
+        /// Takes over the values and adds the rows as new tasks, all as a single undo step. Dates change only where
+        /// the user has chosen it. If anything else moves, everything is undone.
         /// </summary>
-        public PullResult Apply(IReadOnlyList<PullItem> items, ImportPlan import, IReadOnlyList<ImportRow> rows, string undoLabel)
+        /// <param name="mayPush">
+        /// False: if the chosen dates move other tasks along, undo everything and return <see cref="PullResult.Pushed"/>.
+        /// </param>
+        public PullResult Apply(IReadOnlyList<PullItem> items, IReadOnlyList<PullChange> changes, ImportPlan import,
+            IReadOnlyList<ImportRow> rows, bool mayPush, string undoLabel)
         {
             NameSpentField();
             MSProject.Application application = _project.Application;
@@ -243,42 +255,69 @@ namespace MSOPx.AddIn
             application.OpenUndoTransaction(undoLabel);
             try
             {
-                Dictionary<Guid, string> before = ReadDates();
-                foreach (PullItem item in items)
+                if (changes.Count > 0 || rows.Count > 0)
                 {
-                    MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[item.TaskGuid]];
-                    if (item.NewPercent != item.OldPercent)
-                    {
-                        task.PercentComplete = item.NewPercent;
-                        changed = true;
-                    }
-
-                    if ((item.NewStatus ?? "") != (item.OldStatus ?? ""))
-                    {
-                        task.SetField(_status, item.NewStatus ?? "");
-                        changed = true;
-                    }
-
-                    if (item.NewSpentHours is double hours && item.NewSpentHours != item.OldSpentHours)
-                    {
-                        changed = true;
-                        WriteNumber(task, _spent.Value, hours);
-                    }
-                }
-
-                result.Moved = Moved(before, ReadDates());
-                if (result.Moved.Count == 0 && rows.Count > 0)
-                {
-                    changed = true;
                     application.ScreenUpdating = false;
                     application.Calculation = MSProject.PjCalculation.pjManual;
 
-                    // Otherwise pending changes of the user would look like an effect of the new tasks.
+                    // Otherwise pending changes of the user would look like an effect of this.
                     application.CalculateProject();
-                    AddToPlan(import, rows, result);
                 }
 
-                completed = result.Moved.Count == 0 && result.Culprits.Count == 0;
+                PullChange[] dates = changes.Where(c => c.Field == PlanField.Dates).ToArray();
+                if (dates.Length > 0)
+                {
+                    PlanSnapshot before = Read();
+                    foreach (PullChange change in dates)
+                    {
+                        changed = true;
+                        _writer.SetDates(TaskOf(change.Task.Guid), change.NewStart.Value, change.NewFinish.Value);
+                    }
+
+                    application.CalculateProject();
+                    PlanSnapshot after = Read();
+                    result.Reject(PullDiff.FindUnreachable(dates, after), "DateNotReachable");
+                    IReadOnlyList<PlanMove> pushed = PullDiff.FindPushed(dates, before, after);
+                    if (result.Rejected.Count == 0 && !mayPush)
+                    {
+                        result.Pushed = pushed;
+                    }
+
+                    if (result.Rejected.Count > 0 || result.Pushed.Count > 0)
+                    {
+                        return result;
+                    }
+                }
+
+                // Less progress makes room for less effort, more progress needs the effort first.
+                changed |= Write(items.Where(i => i.NewPercent < i.OldPercent).ToList(), result);
+                PullChange[] values = changes.Where(c => c.Field != PlanField.Dates).ToArray();
+                if (result.Rejected.Count == 0 && values.Length > 0)
+                {
+                    changed = true;
+                    Write(values, result);
+                }
+
+                if (result.Rejected.Count == 0)
+                {
+                    changed |= Write(items.Where(i => i.NewPercent >= i.OldPercent).ToList(), result);
+                }
+
+                if (result.Rejected.Count == 0)
+                {
+                    foreach (IGrouping<Guid, PullChange> task in changes.GroupBy(c => c.Task.Guid))
+                    {
+                        TaskOf(task.Key).SetField(_state, PullDiff.StateAfter(task.First().Task, task));
+                    }
+
+                    if (rows.Count > 0)
+                    {
+                        changed = true;
+                        AddToPlan(import, rows, result);
+                    }
+                }
+
+                completed = result.Rejected.Count == 0;
                 if (completed)
                 {
                     SaveLedger();
@@ -300,29 +339,107 @@ namespace MSOPx.AddIn
             }
         }
 
+        /// <summary>Progress, status and spent time. Returns false if there was nothing to write.</summary>
+        private bool Write(IReadOnlyList<PullItem> items, PullResult result)
+        {
+            if (items.Count == 0)
+            {
+                return false;
+            }
+
+            Dictionary<Guid, string> before = ReadDates();
+            foreach (PullItem item in items)
+            {
+                MSProject.Task task = TaskOf(item.TaskGuid);
+                if (item.NewPercent != item.OldPercent)
+                {
+                    task.PercentComplete = item.NewPercent;
+                }
+
+                if ((item.NewStatus ?? "") != (item.OldStatus ?? ""))
+                {
+                    task.SetField(_status, item.NewStatus ?? "");
+                }
+
+                if (item.NewSpentHours is double hours && item.NewSpentHours != item.OldSpentHours)
+                {
+                    WriteNumber(task, _spent.Value, hours);
+                }
+            }
+
+            RecalculateIfManual();
+            var culprits = new HashSet<Guid>(PullDiff.FindCulprits(items, Moved(before, ReadDates())));
+            result.Reject(items.Where(i => culprits.Contains(i.TaskGuid)), "WouldMoveDates");
+            return true;
+        }
+
+        /// <summary>Name, effort and person.</summary>
+        private void Write(IReadOnlyList<PullChange> changes, PullResult result)
+        {
+            Dictionary<Guid, string> before = ReadDates(withDurations: true);
+
+            // A person can only go together with the effort, and an effort has to be there before the person comes.
+            foreach (PullChange change in changes.OrderBy(c =>
+                c.Field == PlanField.Effort ? 1 : c.Field == PlanField.Assignee && c.NewResource != null ? 2 : 0))
+            {
+                MSProject.Task task = TaskOf(change.Task.Guid);
+                switch (change.Field)
+                {
+                    case PlanField.Name:
+                        task.Name = change.NewName;
+                        break;
+                    case PlanField.Effort:
+                        _writer.SetEffort(task, change.NewHours);
+                        break;
+                    case PlanField.Assignee:
+                        if (!_writer.SetPerson(task, change.NewResource))
+                        {
+                            result.Reject(new[] { change }, "WouldLoseActualWork");
+                        }
+
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(changes));
+                }
+            }
+
+            RecalculateIfManual();
+            result.Reject(PullDiff.FindCulprits(changes, Moved(before, ReadDates(withDurations: true))), "WouldChangeDuration");
+        }
+
+        private void RecalculateIfManual()
+        {
+            if (_project.Application.Calculation == MSProject.PjCalculation.pjManual)
+            {
+                _project.Application.CalculateProject();
+            }
+        }
+
+        private MSProject.Task TaskOf(Guid guid) => _project.Tasks.UniqueID[_uniqueIds[guid]];
+
         private void AddToPlan(ImportPlan import, IReadOnlyList<ImportRow> rows, PullResult result)
         {
             PlanSnapshot before = Read();
-            Dictionary<Guid, string> dates = ReadDates(false);
+            Dictionary<Guid, string> dates = ReadDates(withSummaries: false);
             var tasks = new Dictionary<int, MSProject.Task>();
             var parents = new HashSet<int?>(rows.Select(r => r.WorkPackage.ParentId));
             foreach (ImportRow row in rows)
             {
                 MSProject.Task parent = row.Level > 1 ? tasks[row.WorkPackage.ParentId.Value]
-                    : row.ParentTaskGuid is Guid guid ? _project.Tasks.UniqueID[_uniqueIds[guid]] : null;
+                    : row.ParentTaskGuid is Guid guid ? TaskOf(guid) : null;
                 tasks[row.WorkPackage.Id] = Create(row, parents.Contains(row.WorkPackage.Id), AddLastChild(row.Name, parent));
             }
 
             var created = new HashSet<int>(tasks.Keys);
             foreach (KeyValuePair<int, Guid> pair in import.TasksInPlan)
             {
-                tasks[pair.Key] = _project.Tasks.UniqueID[_uniqueIds[pair.Value]];
+                tasks[pair.Key] = TaskOf(pair.Value);
             }
 
             // Links that push other tasks of the plan are tried at the end.
             int refused = AddLinks(import.Links.Where(l => created.Contains(l.SuccessorId)), tasks).Refused;
             int manual = KeepDates(import, rows);
-            ISet<Guid> moved = Moved(dates, ReadDates(false));
+            ISet<Guid> moved = Moved(dates, ReadDates(withSummaries: false));
             if (moved.Count == 0)
             {
                 (List<MSProject.TaskDependency> added, int alsoRefused) =
@@ -331,7 +448,7 @@ namespace MSOPx.AddIn
                 while (added.Count > 0)
                 {
                     _project.Application.CalculateProject();
-                    ISet<Guid> pushed = Moved(dates, ReadDates(false));
+                    ISet<Guid> pushed = Moved(dates, ReadDates(withSummaries: false));
                     if (pushed.Count == 0)
                     {
                         break;
@@ -355,9 +472,9 @@ namespace MSOPx.AddIn
                 throw new InvalidOperationException(Texts.Get("OutlineChanged"));
             }
 
-            if (moved.Count > 0 || Moved(dates, ReadDates(false)).Count > 0)
+            if (moved.Count > 0 || Moved(dates, ReadDates(withSummaries: false)).Count > 0)
             {
-                result.Culprits = import.FindCulprits(rows, before);
+                result.Reject(import.FindCulprits(rows, before), "WouldMoveOthers");
             }
 
             result.Import = new ImportResult(created.Count, manual, deviating, refused);
@@ -411,7 +528,7 @@ namespace MSOPx.AddIn
                 if (rows.Min(r => r.Start) is DateTime first)
                 {
                     changed = true;
-                    _project.ProjectStart = At(first, DayStart);
+                    _project.ProjectStart = _writer.StartOf(first);
                 }
 
                 var parents = new HashSet<int?>(rows.Select(r => r.WorkPackage.ParentId));
@@ -482,13 +599,11 @@ namespace MSOPx.AddIn
                 int before = manual;
                 foreach (Guid guid in deviations)
                 {
-                    MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[guid]];
+                    MSProject.Task task = TaskOf(guid);
                     if (!Convert.ToBoolean(task.Manual))
                     {
                         ImportRow row = byId[int.Parse(task.GetField(_id), CultureInfo.InvariantCulture)];
-                        task.Manual = true;
-                        task.Start = StartOf(row);
-                        task.Finish = row.IsMilestone ? StartOf(row) : At(row.Finish.Value, DayEnd);
+                        _writer.Pin(task, row.Start.Value, row.Finish.Value, row.IsMilestone);
                         manual++;
                     }
                 }
@@ -528,20 +643,22 @@ namespace MSOPx.AddIn
 
             if (!isSummary && row.Start != null)
             {
-                task.Start = StartOf(row);
-                if (!row.IsMilestone)
-                {
-                    object minutes = _project.Application.DateDifference(
-                        StartOf(row), At(row.Finish.Value, DayEnd), (object)_project.Calendar);
+                _writer.SetNewDates(task, row.Start.Value, row.Finish.Value, row.IsMilestone);
+            }
 
-                    // Zero would turn work on a weekend into a milestone.
-                    task.Duration = Math.Max(Convert.ToInt32(minutes), 1);
-                }
+            if (row.EstimatedHours != null)
+            {
+                _writer.SetEffort(task, row.EstimatedHours);
+            }
+
+            if (row.ResourceGuid != null)
+            {
+                _writer.SetPerson(task, row.ResourceGuid);
             }
 
             var planTask = new PlanTask { Guid = Guid.Parse(task.Guid), IsSummary = isSummary };
             task.SetField(_id, row.WorkPackage.Id.ToString(CultureInfo.InvariantCulture));
-            task.SetField(_state, SyncState.For(planTask, row.WorkPackage, null).ToString());
+            task.SetField(_state, row.StateFor(planTask).ToString());
             task.SetField(_status, row.WorkPackage.StatusName ?? "");
             if (_spent != null && row.WorkPackage.SpentHours > 0)
             {
@@ -551,16 +668,7 @@ namespace MSOPx.AddIn
             return task;
         }
 
-        // As object: with the dynamic values of the interop types, calls would be bound at run time,
-        // which Project does not support.
-        private object DayStart => _project.DefaultStartTime;
-        private object DayEnd => _project.DefaultFinishTime;
-
-        private DateTime StartOf(ImportRow row) => At(row.Start.Value, DayStart);
-
-        private static DateTime At(DateTime day, object time) => day.Date + Convert.ToDateTime(time).TimeOfDay;
-
-        private Dictionary<Guid, string> ReadDates(bool withSummaries = true)
+        private Dictionary<Guid, string> ReadDates(bool withSummaries = true, bool withDurations = false)
         {
             var dates = new Dictionary<Guid, string>();
             foreach (MSProject.Task task in Tasks())
@@ -571,7 +679,8 @@ namespace MSOPx.AddIn
                 }
 
                 object start = task.Start, finish = task.Finish;
-                dates[Guid.Parse(task.Guid)] = string.Format(CultureInfo.InvariantCulture, "{0:s}|{1:s}", start, finish);
+                dates[Guid.Parse(task.Guid)] = string.Format(CultureInfo.InvariantCulture, "{0:s}|{1:s}", start, finish)
+                    + (withDurations ? "|" + ToDouble(task.Duration).ToString(CultureInfo.InvariantCulture) : "");
             }
 
             return dates;
@@ -699,20 +808,28 @@ namespace MSOPx.AddIn
             value is string || value == null ? 0 : Convert.ToDouble(value, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>If <see cref="Moved"/> or <see cref="Culprits"/> has entries, nothing was taken over.</summary>
+    /// <summary>If <see cref="Rejected"/> or <see cref="Pushed"/> has entries, nothing was taken over.</summary>
     internal sealed class PullResult
     {
-        /// <summary>Tasks whose dates changed because of progress.</summary>
-        public ISet<Guid> Moved { get; set; } = new HashSet<Guid>();
+        /// <summary>Items, changes and rows to leave out, with the key of the text that tells why.</summary>
+        public Dictionary<object, string> Rejected { get; } = new Dictionary<object, string>();
 
-        /// <summary>New rows that would have moved other tasks.</summary>
-        public IReadOnlyList<ImportRow> Culprits { get; set; } = new ImportRow[0];
+        /// <summary>Tasks that the chosen dates move along. The user has to agree first.</summary>
+        public IReadOnlyList<PlanMove> Pushed { get; set; } = new PlanMove[0];
 
         /// <summary>Relations to tasks of the plan that would have moved them.</summary>
         public int LinksLeftOut { get; set; }
 
         /// <summary>Null if no tasks were added.</summary>
         public ImportResult Import { get; set; }
+
+        public void Reject(IEnumerable<object> tags, string reason)
+        {
+            foreach (object tag in tags)
+            {
+                Rejected[tag] = reason;
+            }
+        }
     }
 
     internal sealed class ImportResult

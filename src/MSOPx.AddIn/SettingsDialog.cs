@@ -48,8 +48,9 @@ namespace MSOPx.AddIn
                 DataGridViewRow line = _grid.Rows[_grid.Rows.Add()];
                 line.Tag = field;
                 line.Cells["Field"].Value = Texts.Get("Setting_" + field);
-                line.Cells["Direction"].Value = Texts.Get(
-                    field == PlanField.Progress || field == PlanField.Status ? "DirectionGet" : "DirectionSend");
+                bool isOnlySent = field == PlanField.Type || field == PlanField.Outline || field == PlanField.Relations;
+                line.Cells["Direction"].Value = Texts.Get(field == PlanField.Progress || field == PlanField.Status ? "DirectionGet"
+                    : isOnlySent ? "DirectionSend" : "DirectionBoth");
                 line.Cells["Synced"].Value = !settings.Off.Contains(field);
                 if (SyncSettings.CanConflict(field))
                 {

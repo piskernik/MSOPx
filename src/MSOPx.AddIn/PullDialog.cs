@@ -21,6 +21,7 @@ namespace MSOPx.AddIn
         private readonly Button _apply;
         private ImportPlan _missing;
         private IReadOnlyList<PullItem> _items;
+        private IReadOnlyList<PullChange> _changes;
 
         public PullDialog(MSProject.Project project, ConnectionSettings settings, string token)
             : this(project, settings, token, new CheckBox { Name = "ShowOutside", AutoSize = true, Visible = false },
@@ -57,24 +58,35 @@ namespace MSOPx.AddIn
             if (_apply != null)
             {
                 _showOutside.Enabled = _selectNew.Enabled = idle && _missing != null;
-                _apply.Enabled = idle && _items != null && (SelectedRows<PullItem>().Any() || SelectedRows<ImportRow>().Any());
+                _apply.Enabled = idle && _items != null && (SelectedRows<PullItem>().Any() || SelectedRows<PullChange>().Any()
+                    || SelectedRows<ImportRow>().Any());
             }
         }
 
         protected override void ShowChanges()
         {
             _items = PullDiff.Compute(Plan, Remote, Settings.Sync);
-            Dictionary<Guid, string> names = Plan.Tasks.ToDictionary(t => t.Guid, t => t.Name);
+            _changes = PullDiff.ComputeChanges(Plan, Remote, Options);
+            Dictionary<Guid, PullItem> items = _items.ToDictionary(i => i.TaskGuid);
+            ILookup<Guid, PullChange> changes = _changes.ToLookup(c => c.Task.Guid);
             Grid.Rows.Clear();
-            foreach (PullItem item in _items)
+            foreach (PlanTask task in Plan.Tasks)
             {
-                DataGridViewRow line = AddRow(item, true);
-                line.Cells["Task"].Value = names[item.TaskGuid];
-                line.Cells["InPlan"].Value = Describe(item, item.OldPercent, item.OldStatus, item.OldSpentHours);
-                line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus, item.NewSpentHours);
+                foreach (PullChange change in changes[task.Guid])
+                {
+                    ShowChange(change);
+                }
+
+                if (items.TryGetValue(task.Guid, out PullItem item))
+                {
+                    DataGridViewRow line = AddRow(item, true);
+                    line.Cells["Task"].Value = task.Name;
+                    line.Cells["InPlan"].Value = Describe(item, item.OldPercent, item.OldStatus, item.OldSpentHours);
+                    line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus, item.NewSpentHours);
+                }
             }
 
-            _missing = ImportPlan.ComputeMissing(Plan, Remote, Settings.Types, MilestoneTypes);
+            _missing = ImportPlan.ComputeMissing(Plan, Remote, Settings.Types, MilestoneTypes, Options);
             string[] extra = _missing.Rows.Where(r => r.IsExtra).GroupBy(r => r.Reason).OrderBy(g => g.Key)
                 .Select(g => Texts.Format("Outside_" + g.Key, g.Count())).ToArray();
             _showOutside.Text = Texts.Format("ShowOutside", string.Join(", ", extra));
@@ -82,12 +94,67 @@ namespace MSOPx.AddIn
             _selectNew.Visible = _missing.Rows.Any(r => r.SelectedByDefault);
             ShowMissing();
 
-            Message = _items.Count == 0
+            int count = _items.Count + _changes.Count, notSelected = _changes.Count(c => !c.SelectedByDefault);
+            Message = count == 0
                 ? Texts.Get(PullDiff.HasLinkedTasks(Plan, Remote) ? "NothingToPull" : "NothingLinked")
-                : Texts.Count("PullFound", _items.Count) + Environment.NewLine + Texts.Get("ProgressMeaning");
+                : Texts.Count("PullFound", count) + (notSelected > 0 ? " " + Texts.Count("PullNotSelected", notSelected) : "")
+                    + (_items.Any(i => i.OldPercent != i.NewPercent) ? Environment.NewLine + Texts.Get("ProgressMeaning") : "");
             int added = _missing.Rows.Count(r => r.Reason == SyncAction.NewInOpenProject);
-            Message += (added > 0 ? Environment.NewLine + Texts.Count("NewNotInPlan", added) : "") + SettingsNote(f => f == PlanField.Progress || f == PlanField.Status);
+            Message += (added > 0 ? Environment.NewLine + Texts.Count("NewNotInPlan", added) : "") + SettingsNote(f => f != PlanField.Type && f != PlanField.Relations);
         }
+
+        private void ShowChange(PullChange change)
+        {
+            PlanTask task = change.Task;
+            RemoteWorkPackage wp = change.WorkPackage;
+            string inPlan, inOpenProject;
+            switch (change.Field)
+            {
+                case PlanField.Name:
+                    (inPlan, inOpenProject) = (task.Name, change.NewName);
+                    break;
+                case PlanField.Outline:
+                    RemoteWorkPackage parent = Remote.WorkPackages.FirstOrDefault(w => w.Id == wp.ParentId);
+                    inPlan = Plan.Tasks.FirstOrDefault(t => t.Guid == task.ParentGuid)?.Name;
+                    inOpenProject = parent == null ? null : parent.Subject + " (#" + parent.Id + ")";
+                    break;
+                case PlanField.Dates:
+                    inPlan = Days(task.Start, task.Finish);
+                    inOpenProject = Days(change.NewStart, change.NewFinish);
+                    break;
+                case PlanField.Effort:
+                    inPlan = Texts.Format("Hours", task.WorkMinutes / 60);
+                    inOpenProject = Texts.Format("Hours", change.NewHours ?? 0);
+                    break;
+                default:
+                    inPlan = string.Join(", ", task.Assignments.Select(a => Plan.Resources.TryGetValue(a.ResourceGuid, out string name) ? name : "?"));
+                    inOpenProject = wp.AssigneeName;
+                    break;
+            }
+
+            string label = Texts.Get("Setting_" + change.Field) + ": ";
+            DataGridViewRow line = AddRow(change, change.CanApply);
+            if (change.CanApply)
+            {
+                line.Cells["Selected"].Value = change.SelectedByDefault;
+            }
+
+            line.Cells["Task"].Value = task.Name;
+            line.Cells["InPlan"].Value = label + (string.IsNullOrEmpty(inPlan) ? "–" : inPlan);
+            line.Cells["Old"].Value = label + (string.IsNullOrEmpty(inOpenProject) ? "–" : inOpenProject);
+            line.Cells["Warning"].Value = Lines(new[]
+            {
+                change.Obstacle == null ? null : Texts.Get("Obstacle_" + change.Obstacle),
+                change.CanApply && change.IsConflict ? Texts.Get("ChangedInPlanToo") : null,
+                change.CanApply && change.AddsEffort ? Texts.Get("AddsEffort") : null,
+                change.CanApply && change.Field == PlanField.Dates ? Texts.Get("DatesMeaning") : null,
+            }.Where(l => l != null));
+        }
+
+        private static string Days(DateTime? start, DateTime? finish) =>
+            start == null && finish == null ? null
+            : start?.Date == finish?.Date ? start.Value.ToShortDateString()
+            : (start?.ToShortDateString() ?? "?") + " – " + (finish?.ToShortDateString() ?? "?");
 
         private static string Describe(PullItem item, int percent, string status, double? spent)
         {
@@ -130,8 +197,8 @@ namespace MSOPx.AddIn
                 line.Cells["Old"].Value = Lines(new[]
                 {
                     (TypeNames.TryGetValue(row.WorkPackage.TypeId, out string type) ? type + " " : "") + "#" + row.WorkPackage.Id,
-                    row.Start == null ? null : row.Start == row.Finish ? row.Start.Value.ToShortDateString()
-                        : row.Start.Value.ToShortDateString() + " – " + row.Finish.Value.ToShortDateString(),
+                    Days(row.Start, row.Finish),
+                    row.EstimatedHours == null ? null : Texts.Format("Hours", row.EstimatedHours),
                 }.Where(l => l != null));
                 line.Cells["Warning"].Value = Lines(row.Notices.Select(n => Texts.Get("Import_" + n)));
             }
@@ -139,28 +206,37 @@ namespace MSOPx.AddIn
 
         private Task ApplyAsync(CancellationToken cancellation)
         {
-            PullItem[] selected = SelectedRows<PullItem>().ToArray();
+            PullItem[] items = SelectedRows<PullItem>().ToArray();
+            PullChange[] changes = SelectedRows<PullChange>().ToArray();
+            int selected = items.Length + changes.Length;
             IReadOnlyList<ImportRow> rows = _missing.Importable(SelectedRows<ImportRow>().Select(r => r.WorkPackage.Id));
-            if (rows.Count > 0)
+            PullResult Apply(bool mayPush)
             {
-                Message = Texts.Get("Importing");
+                Message = Texts.Get(rows.Count > 0 ? "Importing" : "PleaseWait");
                 Refresh();
+                Stopwatch watch = Stopwatch.StartNew();
+                PullResult run = Adapter.Apply(items, changes, _missing, rows, mayPush, Texts.Get("UndoLabel"));
+                Log.Write($"Pull: {items.Length} rows, {changes.Length} changes, {rows.Count} new, {run.Rejected.Count} rejected, "
+                    + $"{run.Pushed.Count} pushed, {run.LinksLeftOut} links left out, {watch.ElapsedMilliseconds} ms");
+                return run;
             }
 
-            Stopwatch watch = Stopwatch.StartNew();
-            PullResult result = Adapter.Apply(selected, _missing, rows, Texts.Get("UndoLabel"));
-            Log.Write($"Pull: {selected.Length} rows, {result.Moved.Count} moved tasks, {rows.Count} new, "
-                + $"{result.Culprits.Count} culprits, {result.LinksLeftOut} links left out, {watch.ElapsedMilliseconds} ms");
-            if (result.Moved.Count > 0)
+            PullResult result = Apply(false);
+            if (result.Pushed.Count > 0)
             {
-                var culprits = new HashSet<Guid>(PullDiff.FindCulprits(selected, result.Moved));
-                Reject(tag => tag is PullItem item && culprits.Contains(item.TaskGuid), "WouldMoveDates");
-                return Task.CompletedTask;
+                if (MessageBox.Show(this, Question(result.Pushed), "MSOPx", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    Message = Texts.Get("NothingTaken");
+                    return Task.CompletedTask;
+                }
+
+                result = Apply(true);
             }
 
-            if (result.Culprits.Count > 0)
+            if (result.Rejected.Count > 0)
             {
-                Reject(tag => result.Culprits.Contains(tag), "WouldMoveOthers");
+                Reject(result.Rejected);
                 return Task.CompletedTask;
             }
 
@@ -169,13 +245,13 @@ namespace MSOPx.AddIn
             var message = new List<string>();
             if (result.Import == null)
             {
-                message.Add(Texts.Count("Pulled", selected.Length));
+                message.Add(Texts.Count("Pulled", selected));
             }
             else
             {
                 message.Add(Describe(Texts.Count("TasksAdded", result.Import.Created), result.Import)
                     + (result.LinksLeftOut > 0 ? " " + Texts.Count("LinksLeftOut", result.LinksLeftOut) : ""));
-                message.Add((selected.Length > 0 ? Texts.Count("ChangesTaken", selected.Length) + " " : "") + Texts.Get("UndoHint"));
+                message.Add((selected > 0 ? Texts.Count("ChangesTaken", selected) + " " : "") + Texts.Get("UndoHint"));
                 message.Add(Texts.Get("ImportSave"));
             }
 
@@ -183,20 +259,28 @@ namespace MSOPx.AddIn
             return Task.CompletedTask;
         }
 
-        /// <summary>Clears the rows that prevented taking over, so that the user can go on with the others.</summary>
-        private void Reject(Func<object, bool> isCulprit, string reason)
+        private static string Question(IReadOnlyList<PlanMove> moves)
         {
-            int count = 0;
+            const int Shown = 12;
+            IEnumerable<string> lines = moves.Take(Shown).Select(m =>
+                $"• {m.Name}: {Days(m.OldStart, m.OldFinish)}  →  {Days(m.NewStart, m.NewFinish)}");
+            string more = moves.Count > Shown ? Environment.NewLine + Texts.Format("AndMore", moves.Count - Shown) : "";
+            return Texts.Count("PushQuestion", moves.Count) + Environment.NewLine + Environment.NewLine + Lines(lines) + more
+                + Environment.NewLine + Environment.NewLine + Texts.Get("PushTake");
+        }
+
+        /// <summary>Clears the rows that prevented taking over, so that the user can go on with the others.</summary>
+        private void Reject(IReadOnlyDictionary<object, string> reasons)
+        {
             FillGrid(() =>
             {
-                foreach (DataGridViewRow line in Grid.Rows.Cast<DataGridViewRow>().Where(l => isCulprit(l.Tag)))
+                foreach (DataGridViewRow line in Grid.Rows.Cast<DataGridViewRow>().Where(l => reasons.ContainsKey(l.Tag)))
                 {
                     line.Cells["Selected"].Value = false;
-                    line.Cells["Warning"].Value = Texts.Get(reason);
-                    count++;
+                    line.Cells["Warning"].Value = Texts.Get(reasons[line.Tag]);
                 }
             });
-            Message = Texts.Count("PullUndone", count);
+            Message = Texts.Count("PullUndone", reasons.Count);
         }
     }
 }

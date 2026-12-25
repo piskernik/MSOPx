@@ -5,9 +5,9 @@ MSOPx gleicht einen Plan aus Microsoft Project mit einem Projekt in OpenProject 
 | Richtung | Inhalt |
 |---|---|
 | **Senden** (Project → OpenProject) | Vorgänge, Gliederung, Termine, Meilensteine, Beziehungen, Aufwand, zugewiesene Person |
-| **Holen** (OpenProject → Project) | Status, Fortschritt, gebuchte Zeiten |
+| **Holen** (OpenProject → Project) | Status, Fortschritt, gebuchte Zeiten, neue Arbeitspakete. Auf Wunsch auch Namen, Termine, Aufwand und Personen, die in OpenProject geändert wurden |
 
-**Der Plan wird in Project geführt.** Gibt es das Projekt schon in OpenProject, kannst du es einmal in einen leeren Plan importieren.
+**Der Plan wird in Project geführt.** Was in OpenProject geändert wurde, kommt nur in den Plan, wenn du es auswählst. Gibt es das Projekt schon in OpenProject, kannst du es einmal in einen leeren Plan importieren.
 
 Kosten, Basispläne und Kalender überträgt MSOPx nicht.
 
@@ -51,13 +51,16 @@ MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`, u
 2. MSOPx zeigt alle Arbeitspakete. Wähle aus, was in den Plan soll, und klicke auf **Importieren**. Übergeordnete und untergeordnete Zeilen werden zusammen aus- und abgewählt.
 3. Speichere den Plan. In ihm stehen die Verknüpfungen zu den Arbeitspaketen.
 
-Übernommen werden Gliederung, Termine, Meilensteine, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nichts. Die „MSP GUID“ bekommt ein Arbeitspaket erst, wenn du zum ersten Mal eine Änderung daran sendest.
+Übernommen werden Gliederung, Termine, Meilensteine, Aufwand, zugewiesene Person, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nichts. Die „MSP GUID“ bekommt ein Arbeitspaket erst, wenn du zum ersten Mal eine Änderung daran sendest.
 
 - **Termine bleiben gleich.** Würde Project einen Vorgang verschieben, zum Beispiel vom Wochenende weg, wird er manuell geplant.
+- **Personen** übernimmt MSOPx nur, wenn es die Ressource im Plan schon gibt und du sie unter **Ressourcen** zugeordnet hast. MSOPx legt keine Ressourcen an. Du kannst sie auch nach dem Import anlegen und zuordnen, dann bietet **Holen** die Personen an.
 - **Nicht vorausgewählt** sind Arbeitspakete ohne Termine und solche, die schon zu einem anderen Plan gehören. Übernimmst du Letztere und sendest später Änderungen daran, verliert der andere Plan die Zuordnung.
 - **Rückgängig:** Strg+Z entfernt die Vorgänge aus dem Plan. Danach kannst du neu importieren.
 
 ## Senden
+
+Wird das Projekt auch in OpenProject bearbeitet, klicke zuerst auf **Holen**. Sonst überschreibt **Senden** die Änderungen von dort, außer du wählst die Konflikte ab.
 
 1. Klicke im Menüband auf **Senden**. MSOPx zeigt alle Änderungen und schreibt noch nichts. Willst du nur nachsehen, klicke auf **Schließen**.
 2. Wähle ab, was nicht übertragen werden soll, und klicke im Dialog auf **Senden**.
@@ -67,7 +70,7 @@ Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später
 
 | Aktion | Bedeutung |
 |---|---|
-| Konflikt | Das Arbeitspaket wurde auch in OpenProject geändert. Beim Senden gewinnt Project, außer du wählst die Zeile ab oder stellst es unter **Einstellungen** anders ein. |
+| Konflikt | Das Arbeitspaket wurde auch in OpenProject geändert. Beim Senden gewinnt Project, außer du übernimmst den Wert vorher mit **Holen**, wählst die Zeile ab oder stellst es unter **Einstellungen** anders ein. |
 | In OpenProject nicht gefunden | Das Arbeitspaket wurde gelöscht oder verschoben. MSOPx sendet diese Zeile nicht. Markiere sie unter **Senden** und klicke auf **Verknüpfung lösen**, dann bietet MSOPx an, das Arbeitspaket neu anzulegen. |
 | Neu in OpenProject | Das Arbeitspaket kam in OpenProject dazu und war nie in diesem Plan. MSOPx ändert es nicht. Mit **Holen** übernimmst du es in den Plan. |
 | Im Plan gelöscht | Den Vorgang gibt es im Plan nicht mehr, das Arbeitspaket schon. MSOPx löscht es nicht. Entferne es bei Bedarf selbst in OpenProject. |
@@ -101,9 +104,22 @@ Ab dann trägt **Senden** den Benutzer als zugewiesene Person ein.
 
 ## Holen
 
-**Holen** zeigt Status, Fortschritt und gebuchte Zeiten aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. Dazu zeigt es Arbeitspakete, die in OpenProject neu sind. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
+**Holen** zeigt Status, Fortschritt und gebuchte Zeiten aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. Dazu zeigt es geänderte Namen, Termine, Aufwände und Personen sowie Arbeitspakete, die in OpenProject neu sind. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
 
-Würden sich dadurch Termine verschieben, nimmt MSOPx die Übernahme zurück und wählt die betroffenen Zeilen ab.
+Würden sich durch Fortschritt, Aufwand oder Personen Termine verschieben, nimmt MSOPx die Übernahme zurück und wählt die betroffenen Zeilen ab.
+
+### Änderungen aus OpenProject übernehmen
+
+Wurden Name, Termine, Aufwand oder zugewiesene Person seit dem letzten Abgleich in OpenProject geändert, steht jede Änderung in einer eigenen Zeile. Was du nicht übernimmst, zeigt **Senden** als Konflikt.
+
+- **Auch im Plan geändert:** Die Zeile ist nicht vorausgewählt. Übernimmst du sie, ersetzt sie den Wert im Plan.
+- **Termine** wählst du immer selbst aus. Verschieben sich dadurch andere Vorgänge, zeigt MSOPx sie vorher und fragt nach. Lässt Project einen Termin nicht zu, zum Beispiel wegen eines Vorgängers, übernimmt MSOPx nichts und wählt die Zeile ab. Der Vorgang bekommt die Einschränkung „Anfang nicht früher als“. Bei begonnenen Vorgängen änderst du Termine selbst im Plan.
+- **Aufwand** ändert die Dauer nicht, neue Termine ändern den Aufwand nicht. Bei Meilensteinen und Sammelvorgängen übernimmt MSOPx keinen Aufwand.
+- **Personen** übernimmt MSOPx, wenn die Person unter **Ressourcen** genau einer Ressource zugeordnet ist und der Vorgang höchstens eine Ressource hat. Arbeit und Dauer bleiben. Hat der Vorgang keinen Aufwand, trägt Project selbst einen ein (Dauer × 100 %). Deshalb ist diese Zeile nicht vorausgewählt.
+- **Gliederung:** Wurde ein Arbeitspaket in OpenProject verschoben, meldet MSOPx das nur. Verschiebe den Vorgang selbst im Plan, sonst stellt **Senden** die alte Zuordnung wieder her.
+- Geänderte Typen und Beziehungen holt MSOPx nicht.
+
+Fragt MSOPx nach oder lehnt es eine Zeile ab, probiert es die Änderung vorher aus und nimmt sie zurück. Project kann dann beim Schließen fragen, ob du den Plan speichern willst, auch wenn nichts übernommen wurde.
 
 ### Neue Arbeitspakete in den Plan übernehmen
 
@@ -113,7 +129,7 @@ Neue Arbeitspakete stehen am Ende der Tabelle und sind nicht vorausgewählt. Wä
 - **Vorhandene Vorgänge behalten ihre Termine.** Würde ein neuer Vorgang sie verschieben, übernimmt MSOPx nichts und wählt die störenden Zeilen ab. Eine Beziehung, die einen vorhandenen Vorgang verschieben würde, lässt es weg und meldet das.
 - **„Neue auswählen“ überspringt** unter anderem Arbeitspakete ohne Termine, solche mit dem Namen eines noch nicht gesendeten Vorgangs und solche, die einen Vorgang erst zum Sammelvorgang machen würden. Der Grund steht unter **Hinweis**. Du kannst sie selbst auswählen.
 - **Gelöschte Vorgänge zurückholen:** Blende sie mit dem Kontrollkästchen unter der Tabelle ein. Auch nach **Strg+Z** findest du die Arbeitspakete dort.
-- Aufwand und zugewiesene Person werden nicht übernommen.
+- **Aufwand und zugewiesene Person** kommen mit. Die Person nur, wenn sie unter **Ressourcen** zugeordnet ist und das Arbeitspaket einen Aufwand hat, denn Project würde sonst selbst einen eintragen.
 
 OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der Dauer. Dieselbe Zahl kann also Unterschiedliches bedeuten.
 
@@ -124,7 +140,7 @@ Gebuchte Zeiten stehen als Stunden im gewählten Zahlenfeld. MSOPx nennt es **Ge
 Unter **Einstellungen** legst du für jedes Feld fest, ob MSOPx es abgleicht und wer bei Konflikten gewinnt. Die Einstellungen gelten für diesen Plan und werden mit ihm gespeichert. Speichere den Plan danach.
 
 - **Abgleichen aus:** Das Feld bleibt auf beiden Seiten unverändert. Neue Arbeitspakete bekommen trotzdem Name, Typ und Gliederung, aber zum Beispiel keine Termine, wenn diese ausgeschaltet sind.
-- **OpenProject gewinnt:** Wurde der Wert dort geändert, bleibt er stehen. Auch der Plan ändert sich nicht, unter **Senden** steht ein Hinweis. Die übrigen Felder sendet MSOPx wie gewohnt.
+- **OpenProject gewinnt:** Wurde der Wert dort geändert, bleibt er beim Senden stehen, unter **Senden** steht ein Hinweis. In den Plan kommt er nur, wenn du ihn mit **Holen** übernimmst. Die übrigen Felder sendet MSOPx wie gewohnt.
 - **Beziehungen brauchen Termine:** Schaltest du Termine aus, schalte auch Beziehungen aus.
 - **Gebuchte Zeiten** schaltest du unter **Verbinden** mit dem Zahlenfeld ab.
 

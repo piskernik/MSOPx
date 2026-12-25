@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace MSOPx.Core
 {
@@ -16,5 +17,13 @@ namespace MSOPx.Core
         public Dictionary<Guid, int> Assignees { get; } = new Dictionary<Guid, int>();
 
         public SyncSettings Settings { get; set; } = new SyncSettings();
+
+        /// <summary>The resource of the plan for a person. Null if there is none or more than one.</summary>
+        internal Guid? ResourceFor(int assigneeId, PlanSnapshot plan)
+        {
+            List<Guid> resources = Assignees.Where(p => p.Value == assigneeId && plan.Resources.ContainsKey(p.Key))
+                .Select(p => p.Key).ToList();
+            return resources.Count == 1 ? resources[0] : (Guid?)null;
+        }
     }
 }

@@ -57,7 +57,7 @@ namespace MSOPx.AddIn
                 return;
             }
 
-            _plan = ImportPlan.Compute(Remote, Settings.Types, MilestoneTypes);
+            _plan = ImportPlan.Compute(Remote, Settings.Types, MilestoneTypes, Plan, Options);
             foreach (ImportRow row in _plan.Rows)
             {
                 DataGridViewRow line = AddRow(row, true);

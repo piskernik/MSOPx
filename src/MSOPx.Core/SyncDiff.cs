@@ -63,6 +63,28 @@ namespace MSOPx.Core
         internal static PlanTask? ParentOf(PlanTask task, IReadOnlyDictionary<Guid, PlanTask> tasks) =>
             task.ParentGuid is Guid guid && tasks.TryGetValue(guid, out PlanTask? parent) ? parent : null;
 
+        /// <summary>The next ancestor that takes part in the sync.</summary>
+        internal static PlanTask? SyncedParentOf(PlanTask task, IReadOnlyDictionary<Guid, PlanTask> tasks)
+        {
+            PlanTask? parent = ParentOf(task, tasks);
+            while (parent != null && !IsSynced(parent))
+            {
+                parent = ParentOf(parent, tasks);
+            }
+
+            return parent;
+        }
+
+        /// <summary>First and last day of work. A milestone has a single one.</summary>
+        internal static (DateTime? Start, DateTime? Due) DaysOf(PlanTask task) =>
+            task.IsMilestone ? (task.Finish?.Date, task.Finish?.Date) : (task.Start?.Date, FinishDay(task));
+
+        /// <summary>The planned effort as sent to OpenProject, null if there is none.</summary>
+        internal static decimal? HoursOf(PlanTask task) => task.IsSummary || task.WorkMinutes <= 0 ? (decimal?)null
+
+            // OpenProject refuses an effort of zero for work that has begun.
+            : Math.Max(RemoteWorkPackage.RoundHours(task.WorkMinutes / 60), 0.01m);
+
         /// <summary>The last day of work. Finishing at 0:00 (24-hour calendar) means the day before.</summary>
         internal static DateTime? FinishDay(PlanTask task) =>
             task.Finish is DateTime finish && finish == finish.Date && task.Start < finish
@@ -112,19 +134,12 @@ namespace MSOPx.Core
 
             if (!task.IsSummary)
             {
-                desired.DueDate = isMilestone ? task.Finish?.Date : FinishDay(task);
-                desired.StartDate = isMilestone ? desired.DueDate : task.Start?.Date;
+                (desired.StartDate, desired.DueDate) = DaysOf(task);
                 desired.IgnoreNonWorkingDays = new[] { desired.StartDate, desired.DueDate }
                     .Any(d => d is DateTime date && !calendar.IsWorkingDay(date));
             }
 
-            PlanTask? parent = ParentOf(task, tasks);
-            while (parent != null && !IsSynced(parent))
-            {
-                parent = ParentOf(parent, tasks);
-            }
-
-            if (parent != null)
+            if (SyncedParentOf(task, tasks) is PlanTask parent)
             {
                 if (linker.Linked.TryGetValue(parent.Guid, out RemoteWorkPackage? parentWp))
                 {
@@ -157,15 +172,14 @@ namespace MSOPx.Core
             }
 
             // OpenProject adds the effort of a summary to that of its children.
-            if (task.IsSummary || task.WorkMinutes <= 0)
+            if (!(HoursOf(task) is decimal hours))
             {
                 decimal? sent = TaskLinker.StateOf(task)?.EstimatedHours;
                 desired.ClearsEffort = sent != null && sent == current?.EstimatedHours;
                 return;
             }
 
-            // OpenProject refuses an effort of zero for work that has begun.
-            desired.EstimatedHours = Math.Max(RemoteWorkPackage.RoundHours(task.WorkMinutes / 60), 0.01m);
+            desired.EstimatedHours = hours;
             if (options.CanWriteProgress && options.Settings.IsSynced(PlanField.Progress) && current?.PercentageDone == null && task.PercentComplete > 0)
             {
                 desired.InitialPercentageDone = task.PercentComplete;

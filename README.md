@@ -3,7 +3,7 @@
 A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan with a project in [OpenProject](https://www.openproject.org).
 
 - **Send** tasks, outline, dates, milestones, relations, work and assignees to OpenProject
-- **Get** status, progress and spent time back into the plan
+- **Get** status, progress and spent time back into the plan, and take over names, dates, work and assignees changed in OpenProject
 - **Import** an existing OpenProject project once into an empty plan
 - **Settings** per plan: which fields are compared and who wins conflicts
 - Every change is shown before anything is written
@@ -11,7 +11,7 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.14.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.15.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
 
@@ -45,12 +45,14 @@ The GUID of the task is also written to the custom field "MSP GUID", which ident
 
 If taking over progress would move dates in the plan, MSOPx reverts the change.
 
-**Work packages without a task** can be added to the plan with **Get**, or imported into an empty plan. This is the only case in which name, outline, dates, milestones and "follows" relations go from OpenProject to Project. Status, progress and spent time are included, work and assignee are not.
+**Values changed in OpenProject** since the last sync can be taken over row by row: name, dates, work and assignee. Values that were also changed in the plan are not selected by default, and neither are dates. If dates would move other tasks along, MSOPx lists them and asks first. A changed parent is only reported.
+
+**Work packages without a task** can be added to the plan with **Get**, or imported into an empty plan. This is the only case in which outline, milestones and "follows" relations go from OpenProject to Project. An assignee needs a matched resource in the plan, MSOPx does not create any.
 
 ### Conflicts and empty values
 
 - If a sent field was also changed in OpenProject, the preview shows a conflict. Project wins unless you clear the row.
-- **Settings** switches fields off per plan. For name, type, outline, dates, work and assignee it can also let OpenProject win: its value then stays there, and the plan does not change. Relations can only be synchronized together with dates.
+- **Settings** switches fields off per plan. For name, type, outline, dates, work and assignee it can also let OpenProject win: its value then stays there when you send. Relations can only be synchronized together with dates.
 - Without work or a resource in Project, the value in OpenProject stays, unless MSOPx set it and it is unchanged since. Then it is cleared.
 - Relations removed from the plan are reported, not deleted. Relations created by hand in OpenProject are never changed.
 

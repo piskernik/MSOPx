@@ -460,7 +460,7 @@
     <value>OpenProject calculates progress from work or status, Project from duration. The same number may mean something different.</value>
   </data>
   <data name="NothingToPull" xml:space="preserve">
-    <value>Status and progress are up to date.</value>
+    <value>The plan is up to date.</value>
   </data>
   <data name="Pulled" xml:space="preserve">
     <value>{0} changes taken over. Ctrl+Z in Project undoes them in one step.</value>
@@ -469,7 +469,7 @@
     <value>Would move dates: at 0 % the task loses its actual start.</value>
   </data>
   <data name="PullUndone" xml:space="preserve">
-    <value>Nothing was taken over, because dates would have moved. {0} rows are now deselected. You can take over the rest.</value>
+    <value>Nothing was taken over. {0} rows are now cleared, the note tells why. You can take over the rest.</value>
   </data>
   <data name="UndoLabel" xml:space="preserve">
     <value>MSOPx: get from OpenProject</value>
@@ -478,7 +478,7 @@
     <value>Show log file</value>
   </data>
   <data name="NothingLinked" xml:space="preserve">
-    <value>No task in this plan is linked to a work package yet. Send the tasks first to compare status and progress.</value>
+    <value>No task of this plan is linked to a work package yet. Send the tasks first.</value>
   </data>
   <data name="ImportTitle" xml:space="preserve">
     <value>Import from {0}</value>
@@ -607,6 +607,72 @@ No: the tasks count as new, "Send" would create new work packages. Choose this i
   </data>
   <data name="UndoHint" xml:space="preserve">
     <value>Ctrl+Z in Project undoes everything in one step.</value>
+  </data>
+  <data name="PullNotSelected" xml:space="preserve">
+    <value>{0} of them are not selected, see the note.</value>
+  </data>
+  <data name="PullNotSelected_One" xml:space="preserve">
+    <value>One of them is not selected, see the note.</value>
+  </data>
+  <data name="Obstacle_HasStarted" xml:space="preserve">
+    <value>The task has already started. Please change its dates in the plan.</value>
+  </data>
+  <data name="Obstacle_DatesMissing" xml:space="preserve">
+    <value>A date is missing in OpenProject. Project needs both.</value>
+  </data>
+  <data name="Obstacle_MilestoneDiffers" xml:space="preserve">
+    <value>A milestone on one side only. Please change the dates in the plan.</value>
+  </data>
+  <data name="Obstacle_SeveralResources" xml:space="preserve">
+    <value>The task has several resources. Please change them in the plan.</value>
+  </data>
+  <data name="Obstacle_PersonNotMapped" xml:space="preserve">
+    <value>Under “Resources”, the person is mapped to no resource or to more than one.</value>
+  </data>
+  <data name="Obstacle_EffortNeeded" xml:space="preserve">
+    <value>As long as a resource is assigned, Project needs work.</value>
+  </data>
+  <data name="Obstacle_OutlineOfPlan" xml:space="preserve">
+    <value>MSOPx does not take over the outline. Please move the task in the plan, otherwise “Send” restores the old one.</value>
+  </data>
+  <data name="ChangedInPlanToo" xml:space="preserve">
+    <value>Also changed in the plan. Taking it over replaces the value in the plan.</value>
+  </data>
+  <data name="AddsEffort" xml:space="preserve">
+    <value>The task has no work. Project will then enter some itself (duration × 100%).</value>
+  </data>
+  <data name="DatesMeaning" xml:space="preserve">
+    <value>May move other tasks along. MSOPx asks first in that case.</value>
+  </data>
+  <data name="DateNotReachable" xml:space="preserve">
+    <value>Project does not allow this date, for example because of a predecessor or a day off.</value>
+  </data>
+  <data name="WouldChangeDuration" xml:space="preserve">
+    <value>Would change the duration or dates, for example because more work is already done or the resource is not available.</value>
+  </data>
+  <data name="PushQuestion" xml:space="preserve">
+    <value>{0} more tasks move along:</value>
+  </data>
+  <data name="PushQuestion_One" xml:space="preserve">
+    <value>One more task moves along:</value>
+  </data>
+  <data name="WouldLoseActualWork" xml:space="preserve">
+    <value>Actual work entered in the plan would be lost. Please assign the resource in the plan.</value>
+  </data>
+  <data name="PushTake" xml:space="preserve">
+    <value>Take over anyway?</value>
+  </data>
+  <data name="AndMore" xml:space="preserve">
+    <value>… and {0} more</value>
+  </data>
+  <data name="NothingTaken" xml:space="preserve">
+    <value>Nothing was taken over.</value>
+  </data>
+  <data name="Import_PersonNotMapped" xml:space="preserve">
+    <value>Under “Resources”, the assigned person is mapped to no resource or to more than one, and is not taken over.</value>
+  </data>
+  <data name="Import_PersonNeedsEffort" xml:space="preserve">
+    <value>Without work, the assigned person is not taken over. Project would otherwise enter some itself.</value>
   </data>
   <data name="ImportSave" xml:space="preserve">
     <value>Please save the plan to keep the links.</value>
@@ -764,11 +830,14 @@ No: the tasks count as new, "Send" would create new work packages. Choose this i
   <data name="DirectionSend" xml:space="preserve">
     <value>Send</value>
   </data>
+  <data name="DirectionBoth" xml:space="preserve">
+    <value>Send, get on request</value>
+  </data>
   <data name="DirectionGet" xml:space="preserve">
     <value>Get</value>
   </data>
   <data name="SettingsHint" xml:space="preserve">
-    <value>Fields you switch off stay unchanged on both sides. New work packages still get name, type and outline. If OpenProject wins, its value stays there, and the plan is not changed. Spent time is switched under "Connect" with the number field.</value>
+    <value>Fields you switch off stay unchanged on both sides. New work packages still get name, type and outline. If OpenProject wins, its value stays there. It only gets into the plan through "Get". Spent time is switched under "Connect" with the number field.</value>
   </data>
   <data name="RelationsNeedDates" xml:space="preserve">
     <value>Relations need dates: OpenProject moves the successors, and without dates MSOPx could not put them back. Switch dates on or relations off.</value>
@@ -816,7 +885,7 @@ No: the tasks count as new, "Send" would create new work packages. Choose this i
     <value>1 change taken over. Ctrl+Z in Project undoes it.</value>
   </data>
   <data name="PullUndone_One" xml:space="preserve">
-    <value>Nothing was taken over, because dates would have moved. 1 row is now deselected. You can take over the rest.</value>
+    <value>Nothing was taken over. 1 row is now cleared, the note tells why. You can take over the rest.</value>
   </data>
   <data name="ImportFound_One" xml:space="preserve">
     <value>1 work package, {1} selected. Nothing has been changed yet.</value>

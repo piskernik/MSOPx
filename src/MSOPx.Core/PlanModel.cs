@@ -9,6 +9,9 @@ namespace MSOPx.Core
         public List<PlanTask> Tasks { get; } = new List<PlanTask>();
         public List<PlanLink> Links { get; } = new List<PlanLink>();
 
+        /// <summary>Names of the people and machines.</summary>
+        public Dictionary<Guid, string> Resources { get; } = new Dictionary<Guid, string>();
+
         /// <summary>Kept in the plan next to the tasks, see <see cref="LinkLedger"/>.</summary>
         public LinkLedger Ledger { get; set; } = new LinkLedger();
 
@@ -38,6 +41,9 @@ namespace MSOPx.Core
         public double DurationMinutes { get; set; }
 
         public int PercentComplete { get; set; }
+
+        /// <summary>True if there is an actual start, which is possible at 0 % too.</summary>
+        public bool HasStarted { get; set; }
 
         /// <summary>Planned work of all resources. Zero for a task without resources.</summary>
         public double WorkMinutes { get; set; }

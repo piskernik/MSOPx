@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -121,6 +122,35 @@ namespace MSOPx.Core
             string known = _fields[(int)field];
             return known.Length == 0 ? workPackage.StartDate != null || workPackage.DueDate != null
                 : known != Derived && known != Text(field, workPackage, isSummary: false);
+        }
+
+        /// <summary>
+        /// True if the value is the one stored after the last sync. The states of old versions cannot tell for a single
+        /// field and return false. The scheduling mode does not count, the plan does not know it.
+        /// </summary>
+        internal bool Knows(PlanField field, RemoteWorkPackage value)
+        {
+            switch (field)
+            {
+                case PlanField.Effort:
+                    return EstimatedHours == value.EstimatedHours;
+                case PlanField.Assignee:
+                    return AssigneeId == value.AssigneeId;
+                default:
+                    return _fields != null
+                        && _fields[(int)field].TrimEnd('a') == Text(field, value, isSummary: false).TrimEnd('a');
+            }
+        }
+
+        /// <summary>The state after the plan has taken over the fields, everything else stays as known.</summary>
+        internal SyncState With(ISet<PlanField> fields, RemoteWorkPackage workPackage)
+        {
+            string Part(PlanField field) =>
+                fields.Contains(field) ? Text(field, workPackage, isSummary: false) : Carry(field, workPackage);
+
+            return new SyncState(TaskGuid, LockVersion,
+                new[] { Part(PlanField.Name), Part(PlanField.Type), Part(PlanField.Outline), Part(PlanField.Dates) },
+                Part(PlanField.Effort), Part(PlanField.Assignee));
         }
 
         /// <summary>The part to store again for a field that is not sent.</summary>
