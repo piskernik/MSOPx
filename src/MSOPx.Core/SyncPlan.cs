@@ -56,7 +56,13 @@ namespace MSOPx.Core
         /// <summary>The linked work package is gone. The user decides: create again or unlink.</summary>
         RemoteMissing,
 
-        /// <summary>The task is gone from the plan. Reported only.</summary>
+        /// <summary>Nobody has linked the work package to a plan yet. Reported only.</summary>
+        NewInOpenProject,
+
+        /// <summary>The plan was linked to the work package, but the task is gone. Reported only.</summary>
+        DeletedInPlan,
+
+        /// <summary>Carries the GUID of a task unknown to this plan, usually of another plan. Reported only.</summary>
         Orphan,
     }
 
@@ -75,7 +81,7 @@ namespace MSOPx.Core
 
         public SyncAction Action { get; }
 
-        /// <summary>Null for orphans.</summary>
+        /// <summary>Null for work packages without a task.</summary>
         public Guid? TaskGuid { get; }
 
         public int? WorkPackageId { get; }
@@ -88,10 +94,6 @@ namespace MSOPx.Core
 
         public bool WritesToOpenProject =>
             Action == SyncAction.Create || Action == SyncAction.Update || Action == SyncAction.Conflict;
-
-        /// <summary>Marks the work package as linked without changing its content, as needed after an import.</summary>
-        public bool IsLinkOnly => Action == SyncAction.Update && Changes.All(c => c.Field == SyncField.MspGuid
-            || c.Field == SyncField.ScheduleManually || c.Field == SyncField.IgnoreNonWorkingDays);
     }
 
     public enum SyncField
@@ -103,9 +105,6 @@ namespace MSOPx.Core
         DueDate,
         ScheduleManually,
         IgnoreNonWorkingDays,
-
-        /// <summary>The work package does not carry the GUID of its task, for example after an import.</summary>
-        MspGuid,
 
         /// <summary>Hours.</summary>
         EstimatedTime,

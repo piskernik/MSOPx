@@ -478,8 +478,7 @@
     <value>Protokolldatei zeigen</value>
   </data>
   <data name="NothingLinked" xml:space="preserve">
-    <value>In diesem Plan ist noch kein Vorgang mit einem Arbeitspaket verknüpft. „Holen“ übernimmt nur Status und Fortschritt verknüpfter Vorgänge und legt keine Vorgänge an.
-Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in einen leeren Plan importieren.</value>
+    <value>In diesem Plan ist noch kein Vorgang mit einem Arbeitspaket verknüpft. Sende die Vorgänge zuerst, um Status und Fortschritt abzugleichen.</value>
   </data>
   <data name="ImportTitle" xml:space="preserve">
     <value>Importieren aus {0}</value>
@@ -499,14 +498,11 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   <data name="Column_Finish" xml:space="preserve">
     <value>Ende</value>
   </data>
-  <data name="Field_MspGuid" xml:space="preserve">
-    <value>Verknüpfung</value>
-  </data>
   <data name="ImportFound" xml:space="preserve">
     <value>{0} Arbeitspakete, davon {1} ausgewählt. Noch wurde nichts geändert.</value>
   </data>
   <data name="ImportMeaning" xml:space="preserve">
-    <value>Nach dem Import führt Project bei Namen, Gliederung, Terminen und Beziehungen. In OpenProject bekommen die Arbeitspakete die „MSP GUID“ ihres Vorgangs und werden manuell geplant.</value>
+    <value>Nach dem Import führt Project bei Namen, Gliederung, Terminen und Beziehungen. In OpenProject ändert der Import nichts.</value>
   </data>
   <data name="NothingToImport" xml:space="preserve">
     <value>Das OpenProject-Projekt enthält keine Arbeitspakete.</value>
@@ -517,8 +513,11 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   <data name="ImportUndoLabel" xml:space="preserve">
     <value>MSOPx: Import aus OpenProject</value>
   </data>
-  <data name="Linking" xml:space="preserve">
-    <value>Verknüpfe Arbeitspakete: {0} von {1}</value>
+  <data name="Loading" xml:space="preserve">
+    <value>Lade Arbeitspakete: {0} von {1}</value>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Vorgänge werden angelegt. Project reagiert dabei kurz nicht …</value>
   </data>
   <data name="Imported" xml:space="preserve">
     <value>{0} Vorgänge importiert.</value>
@@ -532,14 +531,88 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   <data name="ImportLinksRefused" xml:space="preserve">
     <value>{0} Beziehungen hat Project abgelehnt.</value>
   </data>
+  <data name="Outside_NewInOpenProject" xml:space="preserve">
+    <value>{0} neu in OpenProject</value>
+  </data>
+  <data name="Outside_DeletedInPlan" xml:space="preserve">
+    <value>{0} im Plan gelöscht</value>
+  </data>
+  <data name="Outside_Orphan" xml:space="preserve">
+    <value>{0} aus einem anderen Plan</value>
+  </data>
+  <data name="ShowOutside" xml:space="preserve">
+    <value>Anzeigen, was nicht im Plan ist: {0}</value>
+  </data>
+  <data name="Action_NewInOpenProject" xml:space="preserve">
+    <value>Neu in OpenProject</value>
+  </data>
+  <data name="Action_DeletedInPlan" xml:space="preserve">
+    <value>Im Plan gelöscht</value>
+  </data>
+  <data name="NewNotInPlan" xml:space="preserve">
+    <value>{0} Arbeitspakete sind neu in OpenProject. Wähle aus, was in den Plan soll.</value>
+  </data>
+  <data name="NewNotInPlan_One" xml:space="preserve">
+    <value>1 Arbeitspaket ist neu in OpenProject. Wähle es aus, wenn es in den Plan soll.</value>
+  </data>
+  <data name="SelectNew" xml:space="preserve">
+    <value>Neue auswählen</value>
+  </data>
+  <data name="PlacedBelow" xml:space="preserve">
+    <value>kommt unter „{0}“</value>
+  </data>
+  <data name="TasksAdded" xml:space="preserve">
+    <value>{0} Vorgänge angelegt.</value>
+  </data>
+  <data name="TasksAdded_One" xml:space="preserve">
+    <value>1 Vorgang angelegt.</value>
+  </data>
+  <data name="LinksLeftOut" xml:space="preserve">
+    <value>{0} Beziehungen fehlen im Plan, weil sie vorhandene Vorgänge verschoben hätten.</value>
+  </data>
+  <data name="LinksLeftOut_One" xml:space="preserve">
+    <value>1 Beziehung fehlt im Plan, weil sie vorhandene Vorgänge verschoben hätte.</value>
+  </data>
+  <data name="WouldMoveOthers" xml:space="preserve">
+    <value>Würde vorhandene Vorgänge im Plan verschieben.</value>
+  </data>
+  <data name="OutlineChanged" xml:space="preserve">
+    <value>Project hätte die Gliederung vorhandener Vorgänge geändert. Es wurde nichts übernommen.</value>
+  </data>
+  <data name="NewHint" xml:space="preserve">
+    <value>„Holen“ kann es in den Plan übernehmen.</value>
+  </data>
+  <data name="Import_ParentBecomesSummary" xml:space="preserve">
+    <value>Der übergeordnete Vorgang würde zum Sammelvorgang und verlöre seine eigenen Termine.</value>
+  </data>
+  <data name="Import_SameName" xml:space="preserve">
+    <value>Im Plan gibt es einen noch nicht gesendeten Vorgang mit diesem Namen. Vielleicht ist es derselbe.</value>
+  </data>
+  <data name="Import_DeletedInPlan" xml:space="preserve">
+    <value>Hatte schon einen Vorgang in diesem Plan. Beim Übernehmen entsteht ein neuer.</value>
+  </data>
+  <data name="SavedCopyQuestion" xml:space="preserve">
+    <value>Dieser Plan enthält Verknüpfungen zu Arbeitspaketen, die nicht zu seinen Vorgängen gehören. Das passiert, wenn der Plan unter einem anderen Namen gespeichert wurde.
+
+Hast du ihn unter einem anderen Namen gespeichert und willst mit den Verknüpfungen weiterarbeiten?
+
+Ja: Die Vorgänge bleiben mit ihren Arbeitspaketen verknüpft.
+Nein: Die Vorgänge gelten als neu, „Senden“ würde neue Arbeitspakete anlegen. Wähle das, wenn du die Vorgänge aus einem anderen Plan eingefügt hast.</value>
+  </data>
+  <data name="ChangesTaken" xml:space="preserve">
+    <value>{0} Änderungen übernommen.</value>
+  </data>
+  <data name="ChangesTaken_One" xml:space="preserve">
+    <value>1 Änderung übernommen.</value>
+  </data>
+  <data name="UndoHint" xml:space="preserve">
+    <value>Strg+Z in Project macht alles in einem Schritt rückgängig.</value>
+  </data>
   <data name="ImportSave" xml:space="preserve">
     <value>Bitte den Plan speichern, damit die Verknüpfungen erhalten bleiben.</value>
   </data>
-  <data name="ImportNotLinked" xml:space="preserve">
-    <value>In OpenProject sind noch nicht alle Arbeitspakete gekennzeichnet. Bitte den Plan speichern. „Senden“ holt das nach.</value>
-  </data>
   <data name="Import_BelongsToPlan" xml:space="preserve">
-    <value>Gehört schon zu einem Plan, oder ein Import wurde rückgängig gemacht. Beim Importieren verliert der andere Plan die Zuordnung.</value>
+    <value>Gehört schon zu einem Plan. Sendest du später Änderungen, verliert dieser die Zuordnung.</value>
   </data>
   <data name="Import_NoDates" xml:space="preserve">
     <value>Ohne Termine. Project würde den Anfang des Plans einsetzen.</value>
@@ -551,7 +624,7 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
     <value>„Senden“ ändert den Typ auf den unter „Verbinden“ gewählten.</value>
   </data>
   <data name="Import_ParentElsewhere" xml:space="preserve">
-    <value>Das übergeordnete Arbeitspaket liegt in einem anderen Projekt. „Senden“ würde die Zuordnung entfernen.</value>
+    <value>Das übergeordnete Arbeitspaket hat keinen Vorgang in diesem Plan. „Senden“ würde die Zuordnung entfernen.</value>
   </data>
   <data name="Import_RelationNotImported" xml:space="preserve">
     <value>Eine andere Beziehung als „Nachfolger von“ wird nicht importiert.</value>
@@ -721,12 +794,6 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   <data name="NothingToOpen" xml:space="preserve">
     <value>Bitte markiere einen Vorgang, den du schon gesendet oder importiert hast.</value>
   </data>
-  <data name="ShowOrphans" xml:space="preserve">
-    <value>{0} Arbeitspakete anzeigen, die nicht in diesem Plan sind</value>
-  </data>
-  <data name="ShowOrphans_One" xml:space="preserve">
-    <value>1 Arbeitspaket anzeigen, das nicht in diesem Plan ist</value>
-  </data>
   <data name="TakenOver" xml:space="preserve">
     <value>{0} davon sind nicht ausgewählt, weil ihre Arbeitspakete inzwischen zu einem anderen Plan gehören.</value>
   </data>
@@ -735,12 +802,6 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   </data>
   <data name="Warning_LinkTakenOver" xml:space="preserve">
     <value>Gehört inzwischen zu einem anderen Plan. Beim Senden verliert dieser die Zuordnung.</value>
-  </data>
-  <data name="Link_ThisPlan" xml:space="preserve">
-    <value>dieser Plan</value>
-  </data>
-  <data name="Link_OtherPlan" xml:space="preserve">
-    <value>anderer Plan</value>
   </data>
   <data name="ChangesFound_One" xml:space="preserve">
     <value>1 Änderung. Noch wurde nichts geschrieben.</value>

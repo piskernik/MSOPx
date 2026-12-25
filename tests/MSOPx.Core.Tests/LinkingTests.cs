@@ -140,12 +140,12 @@ public class LinkingTests
         task.WorkPackageIdText = "42";
         SyncPlan plan = _w.Diff();
 
-        Assert.Equal(SyncAction.Create, Assert.Single(plan.Items).Action);
+        Assert.Equal([SyncAction.Create, SyncAction.NewInOpenProject], plan.Items.Select(i => i.Action));
         Assert.Contains(plan.Warnings, x => x.Code == WarningCode.LinkNotTrusted);
     }
 
     [Fact]
-    public void Task_deleted_in_project_is_an_orphan_and_nothing_else()
+    public void Task_deleted_in_project_is_reported_and_nothing_else()
     {
         PlanTask task = _w.Task("Task", 4, 5);
         _w.Send();
@@ -154,7 +154,7 @@ public class LinkingTests
         SyncPlan plan = _w.Diff();
 
         SyncItem item = Assert.Single(plan.Items);
-        Assert.Equal((SyncAction.Orphan, (int?)id), (item.Action, item.WorkPackageId));
+        Assert.Equal((SyncAction.DeletedInPlan, (int?)id), (item.Action, item.WorkPackageId));
         Assert.False(plan.HasChanges);
     }
 
@@ -169,14 +169,6 @@ public class LinkingTests
 
         Assert.Equal(_w.Wp(task).Id, WorkPackageLink.IdOf(task));
         Assert.Null(WorkPackageLink.IdOf(copy));
-    }
-
-    [Fact]
-    public void Manually_created_work_package_is_no_orphan()
-    {
-        _w.Remote.WorkPackages.Add(new RemoteWorkPackage { Id = 42, Subject = "By hand", TypeId = 1 });
-
-        Assert.Empty(_w.Diff().Items);
     }
 
     [Fact]

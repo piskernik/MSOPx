@@ -23,6 +23,11 @@ namespace MSOPx.AddIn
     {
         private const string Prefix = "MSOPx.";
         private const string Resource = "Resource.";
+        private const string Ledger = "Known";
+        private const string Numbers = "Tasks";
+        private const string People = "People";
+        private const string Nothing = "-";
+        private const int MaxLength = 30000; // Measured: saving cuts texts after 32,767 characters without an error.
         private const int StringProperty = 4; // msoPropertyTypeString
 
         public string Url;
@@ -64,6 +69,7 @@ namespace MSOPx.AddIn
                 }
             }
 
+            RestoreAssignees(project, ReadLong(values, People), assignees);
             bool isReadable = SyncSettings.TryParse(Text("Settings"), out SyncSettings sync);
             return new ConnectionSettings
             {
@@ -127,6 +133,7 @@ namespace MSOPx.AddIn
                 Set(Resource + pair.Key.ToString("D"), pair.Value);
             }
 
+            WritePeople(project);
             foreach (string name in existing.Keys.Where(k => k.StartsWith(Resource, StringComparison.Ordinal)))
             {
                 if (!Guid.TryParse(name.Substring(Resource.Length), out Guid guid) || !Assignees.ContainsKey(guid))
@@ -135,6 +142,95 @@ namespace MSOPx.AddIn
                 }
             }
         }
+
+        public static LinkLedger ReadLedger(MSProject.Project project) => LinkLedger.Parse(ReadLong(ReadAll(project), Ledger));
+
+        public static void WriteLedger(MSProject.Project project, LinkLedger ledger) => WriteLong(project, Ledger, ledger.ToString());
+
+        /// <summary>Null if the plan has none, which means it was last used with a version before 0.14.</summary>
+        public static LinkNumbers ReadNumbers(MSProject.Project project)
+        {
+            string text = ReadLong(ReadAll(project), Numbers);
+            return text == null ? null : LinkNumbers.Parse(text);
+        }
+
+        public static void WriteNumbers(MSProject.Project project, LinkNumbers numbers) =>
+            WriteLong(project, Numbers, numbers.ToString());
+
+        /// <summary>
+        /// Notes the assignees by unique id as well. When the plan is saved under another name, Project gives all
+        /// resources new GUIDs.
+        /// </summary>
+        public void WritePeople(MSProject.Project project)
+        {
+            string text = string.Join(",", Resources(project).Where(r => Assignees.ContainsKey(Guid.Parse(r.Guid)))
+                .Select(r => string.Format(CultureInfo.InvariantCulture, "{0}={1}", r.UniqueID, Assignees[Guid.Parse(r.Guid)])));
+            if (text != (ReadLong(ReadAll(project), People) ?? ""))
+            {
+                WriteLong(project, People, text);
+            }
+        }
+
+        private static void RestoreAssignees(MSProject.Project project, string people, Dictionary<Guid, int> assignees)
+        {
+            List<MSProject.Resource> resources = Resources(project).ToList();
+            if (string.IsNullOrEmpty(people) || assignees.Count == 0 || resources.Any(r => assignees.ContainsKey(Guid.Parse(r.Guid))))
+            {
+                return;
+            }
+
+            Dictionary<string, string> users = people.Split(',').Select(p => p.Split('=')).Where(p => p.Length == 2)
+                .GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+            foreach (MSProject.Resource resource in resources)
+            {
+                if (users.TryGetValue(resource.UniqueID.ToString(CultureInfo.InvariantCulture), out string user)
+                    && int.TryParse(user, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0)
+                {
+                    assignees[Guid.Parse(resource.Guid)] = id;
+                }
+            }
+        }
+
+        private static IEnumerable<MSProject.Resource> Resources(MSProject.Project project) =>
+            project.Resources.Cast<MSProject.Resource>().Where(r => r != null);
+
+        /// <summary>Null if there is none. <see cref="Nothing"/> stands for an empty text.</summary>
+        private static string ReadLong(Dictionary<string, string> values, string name)
+        {
+            var parts = new List<string>();
+            while (values.TryGetValue(PartName(name, parts.Count), out string part))
+            {
+                parts.Add(part);
+            }
+
+            string text = string.Join(",", parts);
+            return parts.Count == 0 ? null : text == Nothing ? "" : text;
+        }
+
+        private static void WriteLong(MSProject.Project project, string name, string text)
+        {
+            dynamic properties = project.CustomDocumentProperties;
+            Dictionary<string, string> values = ReadAll(project);
+            IReadOnlyList<string> parts = LongText.Split(text.Length == 0 ? Nothing : text, MaxLength);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (values.ContainsKey(PartName(name, i)))
+                {
+                    properties[Prefix + PartName(name, i)].Value = parts[i];
+                }
+                else
+                {
+                    properties.Add(Prefix + PartName(name, i), false, StringProperty, parts[i]);
+                }
+            }
+
+            for (int i = parts.Count; values.ContainsKey(PartName(name, i)); i++)
+            {
+                properties[Prefix + PartName(name, i)].Delete();
+            }
+        }
+
+        private static string PartName(string name, int index) => name + (index == 0 ? "" : "." + (index + 1));
 
         private static Dictionary<string, string> ReadAll(MSProject.Project project)
         {

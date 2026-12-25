@@ -120,10 +120,10 @@ namespace MSOPx.OpenProject
         }
 
         public async Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
-            CancellationToken cancellation = default)
+            CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null)
         {
             var snapshot = new RemoteSnapshot();
-            snapshot.WorkPackages.AddRange(await QueryAsync(project, new JArray(), cancellation).ConfigureAwait(false));
+            snapshot.WorkPackages.AddRange(await QueryAsync(project, new JArray(), cancellation, progress).ConfigureAwait(false));
 
             var relationIds = new HashSet<int>();
             for (int i = 0; i < snapshot.WorkPackages.Count; i += RelationChunk)
@@ -190,13 +190,13 @@ namespace MSOPx.OpenProject
                 .ConfigureAwait(false));
 
         private async Task<List<RemoteWorkPackage>> QueryAsync(ProjectRef project, JArray filters,
-            CancellationToken cancellation)
+            CancellationToken cancellation, IProgress<LoadProgress>? progress = null)
         {
             // Without explicit filters OpenProject leaves out closed work packages. The order by id keeps
             // the pages stable while others create work packages.
             string sort = Encode(new JArray { new JArray("id", "asc") });
             List<JObject> found = await _api.GetAllAsync($"/workspaces/{project.Id}/work_packages?pageSize={PageSize}"
-                + $"&includeSubprojects=false&sortBy={sort}&filters={Encode(filters)}", cancellation).ConfigureAwait(false);
+                + $"&includeSubprojects=false&sortBy={sort}&filters={Encode(filters)}", cancellation, progress).ConfigureAwait(false);
             return found.Select(w => ReadWorkPackage(w, project)).ToList();
         }
 

@@ -63,7 +63,6 @@ namespace MSOPx.AddIn
         }
 
         protected DataGridView Grid => _grid;
-        protected ProgressBar Progress => _progress;
         protected ConnectionSettings Settings => _settings;
         protected ProjectAdapter Adapter => _adapter;
         protected OpenProjectClient Client => _client;
@@ -130,6 +129,58 @@ namespace MSOPx.AddIn
             }
 
             return line;
+        }
+
+        /// <summary>A child needs its parents, so they are selected and cleared together.</summary>
+        protected void SelectRelated(int index)
+        {
+            if (IsFilling || index < 0 || !(Grid.Rows[index].Tag is ImportRow changed))
+            {
+                return;
+            }
+
+            bool selected = Grid.Rows[index].Cells["Selected"].Value is true;
+            var related = new List<DataGridViewRow>();
+            int level = changed.Level;
+            for (int i = index + (selected ? -1 : 1); i >= 0 && i < Grid.Rows.Count
+                && Grid.Rows[i].Tag is ImportRow row; i += selected ? -1 : 1)
+            {
+                int other = row.Level;
+                if (!selected && other <= level)
+                {
+                    break;
+                }
+
+                if (!selected || other < level)
+                {
+                    related.Add(Grid.Rows[i]);
+                    level = selected ? other : level;
+                }
+            }
+
+            FillGrid(() => SelectLines(related, selected));
+        }
+
+        protected static void SelectLines(IEnumerable<DataGridViewRow> lines, bool selected)
+        {
+            foreach (DataGridViewRow line in lines)
+            {
+                line.Cells["Selected"].Value = selected;
+            }
+        }
+
+        /// <summary>Appends what did not go as expected.</summary>
+        protected static string Describe(string message, ImportResult result)
+        {
+            foreach ((string key, int count) in new[]
+            {
+                ("ImportedManually", result.Manual), ("ImportDeviating", result.Deviating), ("ImportLinksRefused", result.FailedLinks),
+            })
+            {
+                message += count > 0 ? " " + Texts.Count(key, count) : "";
+            }
+
+            return message;
         }
 
         protected IEnumerable<T> SelectedRows<T>() where T : class => _grid.Rows.Cast<DataGridViewRow>()
@@ -277,14 +328,24 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>Reads the plan and loads OpenProject.</summary>
-        protected async Task ReadBothAsync(CancellationToken cancellation)
+        private async Task ReadBothAsync(CancellationToken cancellation)
         {
             Stopwatch watch = Stopwatch.StartNew();
             _plan = _adapter.Read();
+            if (_adapter.MayBeSavedCopy(_plan) && MessageBox.Show(this, Texts.Get("SavedCopyQuestion"), "MSOPx",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            {
+                _adapter.KeepLinks(_plan);
+                _plan = _adapter.Read();
+            }
+
+            _adapter.SaveLedger();
+            _settings.WritePeople(_adapter.Project);
             Log.Write($"Plan: {_plan.Tasks.Count} tasks, {watch.ElapsedMilliseconds} ms");
             DateTime[] dates = _plan.Tasks.SelectMany(t => new[] { t.Start, t.Finish }).Where(d => d != null)
                 .Select(d => d.Value.Date).DefaultIfEmpty(DateTime.Today).ToArray();
-            _remote = await _client.LoadAsync(_project, dates.Min().AddYears(-1), dates.Max().AddYears(1), cancellation);
+            _remote = await _client.LoadAsync(_project, dates.Min().AddYears(-1), dates.Max().AddYears(1), cancellation,
+                new Progress<LoadProgress>(p => ShowProgress("Loading", p.Done, p.Total, cancellation)));
             if (_options.Assignees.Count > 0)
             {
                 try
@@ -299,6 +360,17 @@ namespace MSOPx.AddIn
             }
 
             Log.Write($"OpenProject: {_remote.WorkPackages.Count} work packages, {_remote.Relations.Count} relations");
+        }
+
+        protected void ShowProgress(string key, int done, int total, CancellationToken cancellation)
+        {
+            if (_running != null && !cancellation.IsCancellationRequested)
+            {
+                _progress.Style = ProgressBarStyle.Blocks;
+                _progress.Maximum = Math.Max(total, 1);
+                _progress.Value = Math.Min(done, _progress.Maximum);
+                _message.Text = Texts.Format(key, done, total);
+            }
         }
 
         private void BuildLayout(bool selectable, IEnumerable<(string Name, int Weight)> columns, Control option, Button[] actions)

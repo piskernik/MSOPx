@@ -85,6 +85,14 @@ namespace MSOPx.Core
             return true;
         }
 
+        /// <summary>The same text for a task that got a new GUID.</summary>
+        internal static string Rename(string text, Guid taskGuid)
+        {
+            string[] parts = text.Split('|');
+            parts[1] = FormatGuid(taskGuid);
+            return string.Join("|", parts);
+        }
+
         public override string ToString()
         {
             string common = FormatGuid(TaskGuid) + "|" + LockVersion.ToString(CultureInfo.InvariantCulture) + "|";

@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MSOPx.Core;
-using MSOPx.OpenProject;
 using MSProject = Microsoft.Office.Interop.MSProject;
 
 namespace MSOPx.AddIn
@@ -32,7 +31,7 @@ namespace MSOPx.AddIn
             _selectAll = selectAll;
             _import = import;
             UpdateButtons();
-            _selectAll.Click += (s, e) => FillGrid(() => Select(Grid.Rows.Cast<DataGridViewRow>(), true));
+            _selectAll.Click += (s, e) => FillGrid(() => SelectLines(Grid.Rows.Cast<DataGridViewRow>(), true));
             _import.Click += async (s, e) => await RunAsync(ImportAsync);
             Grid.CellValueChanged += (s, e) => SelectRelated(e.RowIndex);
         }
@@ -75,46 +74,11 @@ namespace MSOPx.AddIn
                     + Environment.NewLine + Texts.Get("ImportMeaning");
         }
 
-        /// <summary>A child needs its parents, so they are selected and cleared together.</summary>
-        private void SelectRelated(int index)
+        /// <summary>Changes nothing in OpenProject. The links are in the plan.</summary>
+        private Task ImportAsync(CancellationToken cancellation)
         {
-            if (IsFilling || index < 0 || !(Grid.Rows[index].Tag is ImportRow changed))
-            {
-                return;
-            }
-
-            bool selected = Grid.Rows[index].Cells["Selected"].Value is true;
-            var related = new List<DataGridViewRow>();
-            int level = changed.Level;
-            for (int i = index + (selected ? -1 : 1); i >= 0 && i < Grid.Rows.Count; i += selected ? -1 : 1)
-            {
-                int other = ((ImportRow)Grid.Rows[i].Tag).Level;
-                if (!selected && other <= level)
-                {
-                    break;
-                }
-
-                if (!selected || other < level)
-                {
-                    related.Add(Grid.Rows[i]);
-                    level = selected ? other : level;
-                }
-            }
-
-            FillGrid(() => Select(related, selected));
-        }
-
-        private static void Select(IEnumerable<DataGridViewRow> lines, bool selected)
-        {
-            foreach (DataGridViewRow line in lines)
-            {
-                line.Cells["Selected"].Value = selected;
-            }
-        }
-
-        private async Task ImportAsync(CancellationToken cancellation)
-        {
-            IsWriting = true;
+            Message = Texts.Get("Importing");
+            Refresh();
             IReadOnlyList<ImportRow> rows = _plan.Importable(SelectedRows<ImportRow>().Select(r => r.WorkPackage.Id));
             Stopwatch watch = Stopwatch.StartNew();
             ImportResult result = Adapter.Import(_plan, rows, Texts.Get("ImportUndoLabel"));
@@ -123,67 +87,9 @@ namespace MSOPx.AddIn
             _plan = null;
             Grid.Rows.Clear();
 
-            string message = Texts.Count("Imported", result.Created);
-            if (result.Manual > 0)
-            {
-                message += " " + Texts.Count("ImportedManually", result.Manual);
-            }
-
-            if (result.Deviating > 0)
-            {
-                message += " " + Texts.Count("ImportDeviating", result.Deviating);
-            }
-
-            if (result.FailedLinks > 0)
-            {
-                message += " " + Texts.Count("ImportLinksRefused", result.FailedLinks);
-            }
-
-            bool linked = false;
-            try
-            {
-                linked = await LinkAsync(cancellation);
-            }
-            catch (OpenProjectException error)
-            {
-                message += " " + Texts.Of(error);
-            }
-
-            Message = message + Environment.NewLine + Texts.Get(linked ? "ImportSave" : "ImportNotLinked");
-        }
-
-        /// <summary>Marks the work packages with the GUIDs of their new tasks. If interrupted, sending completes it.</summary>
-        private async Task<bool> LinkAsync(CancellationToken cancellation)
-        {
-            // Also after cancelling: the tasks exist now, and the sender stops by itself.
-            await ReadBothAsync(CancellationToken.None);
-            SyncPlan sync = SyncDiff.Compute(Plan, Remote, Settings.Types, Options);
-            SyncItem[] items = sync.Items.Where(i => i.IsLinkOnly).ToArray();
-            Progress.Style = ProgressBarStyle.Blocks;
-            var progress = new UiProgress(p =>
-            {
-                Progress.Maximum = Math.Max(p.Total, 1);
-                Progress.Value = p.Done;
-                if (!cancellation.IsCancellationRequested)
-                {
-                    Message = Texts.Format("Linking", p.Done, p.Total);
-                }
-            });
-            SendReport report = await new PlanSender(Client, Project, new NoStore()).SendAsync(Plan, Remote, sync, items,
-                new RelationItem[0], progress, cancellation);
-            Log.Write($"Linked: {report.Results.Count(r => r.Status == SendStatus.Sent)} of {items.Length}, complete {report.IsComplete}");
-            return report.IsComplete;
-        }
-
-        /// <summary>
-        /// The import has already stored the links, and marking does not change what they depend on. Writing them
-        /// again would add undo steps after the import.
-        /// </summary>
-        private sealed class NoStore : IPlanStore
-        {
-            public void Store(Guid taskGuid, int workPackageId, string syncState)
-            {
-            }
+            string message = Describe(Texts.Count("Imported", result.Created), result);
+            Message = message + Environment.NewLine + Texts.Get("ImportSave");
+            return Task.CompletedTask;
         }
     }
 }

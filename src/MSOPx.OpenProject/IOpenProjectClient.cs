@@ -29,8 +29,9 @@ namespace MSOPx.OpenProject
         Task<IReadOnlyList<RemotePrincipal>> GetAssigneesAsync(int projectId, CancellationToken cancellation = default);
 
         /// <summary>Loads everything the diff needs except the assignees. Holidays are loaded for the given range only.</summary>
+        /// <param name="progress">Called on any thread, once per page of work packages. They take most of the time.</param>
         Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
-            CancellationToken cancellation = default);
+            CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null);
 
         Task<RemoteWorkPackage> GetWorkPackageAsync(ProjectRef project, int id, CancellationToken cancellation = default);
 
@@ -50,6 +51,19 @@ namespace MSOPx.OpenProject
             CancellationToken cancellation = default);
 
         Task<RemoteRelation> UpdateRelationAsync(int id, string type, int lag, CancellationToken cancellation = default);
+    }
+
+    /// <summary>How many work packages have been loaded.</summary>
+    public sealed class LoadProgress
+    {
+        internal LoadProgress(int done, int total)
+        {
+            Done = done;
+            Total = total;
+        }
+
+        public int Done { get; }
+        public int Total { get; }
     }
 
     public sealed class ServerInfo

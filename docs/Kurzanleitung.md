@@ -49,14 +49,13 @@ MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`, u
 
 1. Lege in Project einen neuen, leeren Plan an und klicke auf **Holen**. Verbinde den Plan, falls nötig.
 2. MSOPx zeigt alle Arbeitspakete. Wähle aus, was in den Plan soll, und klicke auf **Importieren**. Übergeordnete und untergeordnete Zeilen werden zusammen aus- und abgewählt.
-3. Speichere den Plan.
+3. Speichere den Plan. In ihm stehen die Verknüpfungen zu den Arbeitspaketen.
 
-Übernommen werden Gliederung, Termine, Meilensteine, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nur zwei Dinge: Die Arbeitspakete bekommen die „MSP GUID“ und werden manuell geplant.
+Übernommen werden Gliederung, Termine, Meilensteine, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nichts. Die „MSP GUID“ bekommt ein Arbeitspaket erst, wenn du zum ersten Mal eine Änderung daran sendest.
 
 - **Termine bleiben gleich.** Würde Project einen Vorgang verschieben, zum Beispiel vom Wochenende weg, wird er manuell geplant.
-- **Nicht vorausgewählt** sind Arbeitspakete ohne Termine und solche, die schon zu einem anderen Plan gehören. Übernimmst du Letztere, verliert der andere Plan die Zuordnung.
-- **Rückgängig:** Strg+Z entfernt die Vorgänge aus dem Plan. Die „MSP GUID“ bleibt in OpenProject stehen. Für einen neuen Versuch klicke auf **Alle auswählen**.
-- **Abgebrochen?** Speichere den Plan und klicke auf **Senden**, das vervollständigt die Verknüpfung.
+- **Nicht vorausgewählt** sind Arbeitspakete ohne Termine und solche, die schon zu einem anderen Plan gehören. Übernimmst du Letztere und sendest später Änderungen daran, verliert der andere Plan die Zuordnung.
+- **Rückgängig:** Strg+Z entfernt die Vorgänge aus dem Plan. Danach kannst du neu importieren.
 
 ## Senden
 
@@ -70,9 +69,15 @@ Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später
 |---|---|
 | Konflikt | Das Arbeitspaket wurde auch in OpenProject geändert. Beim Senden gewinnt Project, außer du wählst die Zeile ab oder stellst es unter **Einstellungen** anders ein. |
 | In OpenProject nicht gefunden | Das Arbeitspaket wurde gelöscht oder verschoben. MSOPx sendet diese Zeile nicht. Markiere sie unter **Senden** und klicke auf **Verknüpfung lösen**, dann bietet MSOPx an, das Arbeitspaket neu anzulegen. |
-| Nicht in diesem Plan | Das Arbeitspaket hat keinen Vorgang mehr oder gehört zu einem anderen Plan. MSOPx ändert es nicht. Diese Zeilen blendest du mit dem Kontrollkästchen unter der Tabelle ein. |
+| Neu in OpenProject | Das Arbeitspaket kam in OpenProject dazu und war nie in diesem Plan. MSOPx ändert es nicht. Mit **Holen** übernimmst du es in den Plan. |
+| Im Plan gelöscht | Den Vorgang gibt es im Plan nicht mehr, das Arbeitspaket schon. MSOPx löscht es nicht. Entferne es bei Bedarf selbst in OpenProject. |
+| Nicht in diesem Plan | Das Arbeitspaket gehört zu einem anderen Plan. MSOPx ändert es nicht. |
 
-**Gehört inzwischen zu einem anderen Plan:** Das passiert, wenn du dieselben Arbeitspakete in einen zweiten Plan importierst. MSOPx wählt solche Zeilen nicht aus. Wählst du sie selbst aus und sendest, gehören die Arbeitspakete wieder zu diesem Plan, und der andere verliert die Zuordnung.
+Die letzten drei blendest du mit dem Kontrollkästchen unter der Tabelle ein. Dort steht auch, wie viele es sind. MSOPx merkt sich dafür im Plan, welche Arbeitspakete er schon enthielt. Vorgänge, die du vor Version 0.14 gelöscht hast, kann es nicht als gelöscht erkennen.
+
+**Plan unter anderem Namen gespeichert:** Die Verknüpfungen bleiben erhalten. Hast du den Plan vor Version 0.14 unter anderem Namen gespeichert, fragt MSOPx einmal nach. Arbeite nur mit einer der beiden Dateien weiter.
+
+**Gehört inzwischen zu einem anderen Plan:** Das passiert, wenn du dieselben Arbeitspakete in einen zweiten Plan importierst und von dort sendest. MSOPx wählt solche Zeilen nicht aus. Wählst du sie selbst aus und sendest, gehören die Arbeitspakete wieder zu diesem Plan, und der andere verliert die Zuordnung.
 
 **In OpenProject öffnen** zeigt das Arbeitspaket des markierten Vorgangs im Browser.
 
@@ -96,9 +101,19 @@ Ab dann trägt **Senden** den Benutzer als zugewiesene Person ein.
 
 ## Holen
 
-**Holen** zeigt Status, Fortschritt und gebuchte Zeiten aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. In einem Plan mit Vorgängen legt es keine neuen an. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
+**Holen** zeigt Status, Fortschritt und gebuchte Zeiten aus OpenProject für Vorgänge, die du schon gesendet oder importiert hast. Dazu zeigt es Arbeitspakete, die in OpenProject neu sind. **Übernehmen** schreibt die gewählten Zeilen in den Plan, **Strg+Z** nimmt alles in einem Schritt zurück.
 
 Würden sich dadurch Termine verschieben, nimmt MSOPx die Übernahme zurück und wählt die betroffenen Zeilen ab.
+
+### Neue Arbeitspakete in den Plan übernehmen
+
+Neue Arbeitspakete stehen am Ende der Tabelle und sind nicht vorausgewählt. Wähle einzelne aus oder klicke auf **Neue auswählen**, dann auf **Übernehmen**. Speichere danach den Plan. In OpenProject ändert sich dabei nichts.
+
+- **Platz im Plan:** unter dem übergeordneten Vorgang als letzter, sonst am Ende des Plans.
+- **Vorhandene Vorgänge behalten ihre Termine.** Würde ein neuer Vorgang sie verschieben, übernimmt MSOPx nichts und wählt die störenden Zeilen ab. Eine Beziehung, die einen vorhandenen Vorgang verschieben würde, lässt es weg und meldet das.
+- **„Neue auswählen“ überspringt** unter anderem Arbeitspakete ohne Termine, solche mit dem Namen eines noch nicht gesendeten Vorgangs und solche, die einen Vorgang erst zum Sammelvorgang machen würden. Der Grund steht unter **Hinweis**. Du kannst sie selbst auswählen.
+- **Gelöschte Vorgänge zurückholen:** Blende sie mit dem Kontrollkästchen unter der Tabelle ein. Auch nach **Strg+Z** findest du die Arbeitspakete dort.
+- Aufwand und zugewiesene Person werden nicht übernommen.
 
 OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der Dauer. Dieselbe Zahl kann also Unterschiedliches bedeuten.
 

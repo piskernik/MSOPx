@@ -181,6 +181,36 @@ public class ReadTests
     }
 
     [Fact]
+    public async Task Load_reports_the_work_packages_page_by_page()
+    {
+        const string next = "/api/v3/workspaces/8/work_packages?offset=2";
+        FakeServer server = WithCalendar(new FakeServer()
+            .On("GET", "offset=2", Json.Page(3, null, Json.Wp(12)))
+            .On("GET", "/workspaces/8/work_packages", Json.Page(3, next, Json.Wp(10), Json.Wp(11)))
+            .On("GET", "/relations", Json.List()));
+        var reports = new Reports();
+
+        await server.Client().LoadAsync(Project, From, To, default, reports);
+
+        Assert.Equal([(2, 3), (3, 3)], reports);
+    }
+
+    [Fact]
+    public async Task An_empty_project_reports_zero_of_zero()
+    {
+        FakeServer server = WithCalendar(new FakeServer().On("GET", "/workspaces/8/work_packages", Json.List()));
+        var reports = new Reports();
+        await server.Client().LoadAsync(Project, From, To, default, reports);
+        Assert.Equal([(0, 0)], reports);
+    }
+
+    /// <summary>Unlike Progress it reports at once, in order.</summary>
+    private sealed class Reports : List<(int Done, int Total)>, IProgress<LoadProgress>
+    {
+        public void Report(LoadProgress value) => Add((value.Done, value.Total));
+    }
+
+    [Fact]
     public async Task Relations_are_loaded_in_chunks_and_counted_once()
     {
         string[] all = Enumerable.Range(1, 150).Select(i => Json.Wp(i)).ToArray();

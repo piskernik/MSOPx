@@ -61,7 +61,8 @@ namespace MSOPx.OpenProject
             SendAsync(new HttpMethod("PATCH"), Root + path, body, cancellation);
 
         /// <summary>Loads all pages of a collection.</summary>
-        public async Task<List<JObject>> GetAllAsync(string path, CancellationToken cancellation)
+        public async Task<List<JObject>> GetAllAsync(string path, CancellationToken cancellation,
+            IProgress<LoadProgress>? progress = null)
         {
             var elements = new List<JObject>();
             string? next = Root + path;
@@ -75,6 +76,10 @@ namespace MSOPx.OpenProject
 
                 elements.AddRange(items.OfType<JObject>());
                 next = page.Href("nextByOffset");
+                if (page.Int("total") is int all)
+                {
+                    progress?.Report(new LoadProgress(elements.Count, all));
+                }
 
                 // An entry missed here would look deleted and might be created a second time.
                 if (next == null && page.Int("total") is int total && elements.Count != total)

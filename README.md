@@ -11,9 +11,50 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.13.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.14.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
+
+## Synchronized fields
+
+For linked tasks, each field has one direction: Project leads the plan, OpenProject leads status, progress and spent time. The tables show the defaults.
+
+### Send: Project → OpenProject
+
+| Microsoft Project | OpenProject | Rule |
+|---|---|---|
+| Name | Subject | Cut to 255 characters, with a warning |
+| Outline | Parent | |
+| Task, milestone or summary task | Type | One type each, chosen under **Connect** |
+| Start, Finish | Start date, finish date | Day only, no time of day. Work packages are scheduled manually so that OpenProject does not move them. Not sent for summary tasks: OpenProject derives their dates from the children |
+| Finish of a milestone | Date | |
+| Finish-to-start link with lag | "Follows" relation with lag | Lag in whole working days, rounded with a warning |
+| Other link types | "Relates to" relation | Without lag, with a warning |
+| Work | Work | In hours. Not sent for summary tasks |
+| Resource | Assignee | The resource with the most work, matched to a user under **Resources**. Not sent for summary tasks |
+
+The GUID of the task is also written to the custom field "MSP GUID", which identifies the work package. Inactive tasks, tasks without a name and links to other plans are skipped with a warning.
+
+### Get: OpenProject → Project
+
+| OpenProject | Microsoft Project | Rule |
+|---|---|---|
+| Status | Text field, `Text29` by default | For display only |
+| % Complete | % Complete | Not for summary tasks. Sent to OpenProject only once, as a starting value together with work, if OpenProject has no progress yet |
+| Spent time | Number field, `Number20` by default | In hours, for parents including the children. Actual work in Project stays unchanged |
+
+If taking over progress would move dates in the plan, MSOPx reverts the change.
+
+**Work packages without a task** can be added to the plan with **Get**, or imported into an empty plan. This is the only case in which name, outline, dates, milestones and "follows" relations go from OpenProject to Project. Status, progress and spent time are included, work and assignee are not.
+
+### Conflicts and empty values
+
+- If a sent field was also changed in OpenProject, the preview shows a conflict. Project wins unless you clear the row.
+- **Settings** switches fields off per plan. For name, type, outline, dates, work and assignee it can also let OpenProject win: its value then stays there, and the plan does not change. Relations can only be synchronized together with dates.
+- Without work or a resource in Project, the value in OpenProject stays, unless MSOPx set it and it is unchanged since. Then it is cleared.
+- Relations removed from the plan are reported, not deleted. Relations created by hand in OpenProject are never changed.
+
+**Not synchronized:** descriptions, comments, priorities, other custom fields, costs, baselines, calendars, and material and cost resources.
 
 ## Build
 

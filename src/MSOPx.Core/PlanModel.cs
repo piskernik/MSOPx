@@ -9,6 +9,9 @@ namespace MSOPx.Core
         public List<PlanTask> Tasks { get; } = new List<PlanTask>();
         public List<PlanLink> Links { get; } = new List<PlanLink>();
 
+        /// <summary>Kept in the plan next to the tasks, see <see cref="LinkLedger"/>.</summary>
+        public LinkLedger Ledger { get; set; } = new LinkLedger();
+
         /// <summary>Working minutes per day as set in the plan options.</summary>
         public int MinutesPerDay { get; set; } = 480;
     }
@@ -16,6 +19,13 @@ namespace MSOPx.Core
     public sealed class PlanTask
     {
         public Guid Guid { get; set; }
+
+        /// <summary>Set by <see cref="LinkNumbers.Restore"/>: the GUID before the plan was saved under another name.</summary>
+        public Guid? FormerGuid { get; set; }
+
+        /// <summary>Stays when the plan is saved under another name, but changes when the task is cut and pasted.</summary>
+        public int UniqueId { get; set; }
+
         public Guid? ParentGuid { get; set; }
         public string Name { get; set; } = "";
         public bool IsSummary { get; set; }

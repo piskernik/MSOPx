@@ -177,6 +177,7 @@ internal sealed class World
             PlanTask task = Plan.Tasks.Single(t => t.Guid == guid);
             RemoteWorkPackage wp = ById(ids[guid]);
             task.WorkPackageIdText = wp.Id.ToString();
+            Plan.Ledger.Add(wp.Id);
             task.SyncStateText = SyncState.For(task, wp, plan.Desired[guid]).ToString();
         }
 

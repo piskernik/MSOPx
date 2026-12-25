@@ -331,6 +331,8 @@ namespace MSOPx.AddIn
                 {
                     adapter.Unlink(task.Guid);
                 }
+
+                adapter.ForgetLedger();
             }
 
             TokenStore.Write(_checkedUrl, _checkedToken);

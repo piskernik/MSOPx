@@ -167,7 +167,7 @@ public class ImportTests
     }
 
     [Fact]
-    public void After_the_import_only_the_link_is_left_to_send()
+    public void After_the_import_only_manual_scheduling_is_left_to_send()
     {
         RemoteWorkPackage phase = Wp("Phase", 4, 8, type: World.SummaryType);
         phase.ScheduleManually = false;
@@ -179,20 +179,14 @@ public class ImportTests
         _w.Link(ta, tb, lag: 480);
 
         SyncPlan sync = _w.Diff();
-        Assert.Equal(3, sync.Items.Count);
-        Assert.All(sync.Items, i => Assert.Equal((SyncAction.Update, true), (i.Action, i.IsLinkOnly)));
+        SyncItem item = Assert.Single(sync.Items);
+        Assert.Equal((SyncAction.Update, (int?)b.Id), (item.Action, item.WorkPackageId));
+        Assert.Equal(SyncField.ScheduleManually, Assert.Single(item.Changes).Field);
         Assert.Empty(sync.Relations);
         _w.Send();
         Assert.False(_w.Diff().HasChanges);
-        Assert.Equal(SyncState.FormatGuid(ta.Guid), a.MspGuid);
-    }
-
-    [Fact]
-    public void Real_changes_are_not_link_only()
-    {
-        RemoteWorkPackage a = Wp("A", 4, 5);
-        Imported(_w.Task("Renamed", 4, 5), a);
-        Assert.False(Assert.Single(_w.Diff().Items).IsLinkOnly);
+        Assert.Equal(SyncState.FormatGuid(tb.Guid), b.MspGuid);
+        Assert.Null(a.MspGuid);
     }
 
     [Fact]
@@ -209,7 +203,7 @@ public class ImportTests
         Assert.Equal(new[] { tb.Guid }, Import().FindDeviations(_w.Plan));
     }
 
-    private static PlanTask Imported(PlanTask task, RemoteWorkPackage wp)
+    internal static PlanTask Imported(PlanTask task, RemoteWorkPackage wp)
     {
         task.WorkPackageIdText = wp.Id.ToString();
         task.SyncStateText = SyncState.For(task, wp, null).ToString();

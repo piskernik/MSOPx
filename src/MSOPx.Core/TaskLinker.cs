@@ -10,6 +10,9 @@ namespace MSOPx.Core
     {
         private readonly Dictionary<int, RemoteWorkPackage> _byId;
         private readonly ILookup<Guid, RemoteWorkPackage> _byGuid;
+        private readonly LinkLedger _ledger;
+        private readonly HashSet<Guid> _tasks;
+        private readonly HashSet<int> _linkedIds;
 
         public TaskLinker(PlanSnapshot plan, RemoteSnapshot remote)
         {
@@ -19,6 +22,10 @@ namespace MSOPx.Core
             {
                 Resolve(task);
             }
+
+            _ledger = plan.Ledger;
+            _tasks = new HashSet<Guid>(plan.Tasks.Select(t => t.Guid));
+            _linkedIds = new HashSet<int>(Linked.Values.Select(w => w.Id));
         }
 
         public Dictionary<Guid, RemoteWorkPackage> Linked { get; } = new Dictionary<Guid, RemoteWorkPackage>();
@@ -34,6 +41,19 @@ namespace MSOPx.Core
         /// <summary>The stored state, unless it was copied from another task.</summary>
         public static SyncState? StateOf(PlanTask task) =>
             SyncState.TryParse(task.SyncStateText, out SyncState? state) && state!.TaskGuid == task.Guid ? state : null;
+
+        /// <summary>Why no task belongs to the work package. Null if there is one, or if it is a copy of such a one.</summary>
+        public SyncAction? WhyWithoutTask(RemoteWorkPackage workPackage)
+        {
+            Guid? guid = GuidOf(workPackage);
+            if (_linkedIds.Contains(workPackage.Id) || (guid != null && _tasks.Contains(guid.Value)))
+            {
+                return null;
+            }
+
+            return _ledger.Contains(workPackage.Id) ? SyncAction.DeletedInPlan
+                : guid != null ? SyncAction.Orphan : SyncAction.NewInOpenProject;
+        }
 
         private void Resolve(PlanTask task)
         {

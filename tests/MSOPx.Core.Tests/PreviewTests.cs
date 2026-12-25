@@ -21,7 +21,7 @@ public class PreviewTests
     }
 
     [Fact]
-    public void Orphans_and_missing_work_packages_cannot_be_selected()
+    public void Deleted_and_missing_work_packages_cannot_be_selected()
     {
         PlanTask a = _world.Task("A", 4, 5), b = _world.Task("B", 6, 7);
         _world.Send();
@@ -30,7 +30,7 @@ public class PreviewTests
 
         IReadOnlyList<PreviewRow> rows = Rows();
 
-        Assert.Equal([SyncAction.RemoteMissing, SyncAction.Orphan], rows.Select(r => r.Item!.Action));
+        Assert.Equal([SyncAction.RemoteMissing, SyncAction.DeletedInPlan], rows.Select(r => r.Item!.Action));
         Assert.All(rows, r => Assert.False(r.CanSelect));
     }
 
@@ -50,7 +50,7 @@ public class PreviewTests
     }
 
     [Fact]
-    public void Work_packages_of_other_plans_come_last()
+    public void Work_packages_without_a_task_come_last()
     {
         PlanTask old = _world.Task("Old", 4, 5);
         _world.Send();
@@ -63,14 +63,14 @@ public class PreviewTests
     }
 
     [Fact]
-    public void Only_work_packages_of_other_plans_are_orphans()
+    public void Only_work_packages_without_a_task_are_outside_the_plan()
     {
         PlanTask old = _world.Task("Old", 4, 5);
         _world.Send();
         _world.Plan.Tasks.Remove(old);
         _world.Task("A", 4, 5);
 
-        Assert.Equal([false, true], Rows().Select(r => r.IsOrphan));
+        Assert.Equal([false, true], Rows().Select(r => r.IsOutsidePlan));
     }
 
     [Fact]
@@ -79,13 +79,14 @@ public class PreviewTests
         PlanTask a = _world.Task("A", 4, 5), b = _world.Task("B", 6, 7), c = _world.Task("C", 6, 7);
         _world.Send();
         TakeOver(a);
+        a.Name = "A2";
         _world.Link(a, b);
         c.Name = "Changed";
 
         IReadOnlyList<PreviewRow> rows = Rows();
 
         Assert.All(rows, r => Assert.True(r.CanSelect));
-        Assert.Equal([("A", false), ("Changed", true), ("B", false)], rows.Select(r => (r.Title, r.SelectedByDefault)));
+        Assert.Equal([("A2", false), ("Changed", true), ("B", false)], rows.Select(r => (r.Title, r.SelectedByDefault)));
         Assert.Equal(WarningCode.LinkTakenOver, Assert.Single(rows[0].Warnings).Code);
     }
 
@@ -95,19 +96,22 @@ public class PreviewTests
         PlanTask a = _world.Task("A", 4, 5);
         _world.Send();
         TakeOver(a);
+        a.Name = "A2";
 
         _world.Send();
 
+        Assert.Equal(SyncState.FormatGuid(a.Guid), _world.Wp(a).MspGuid);
         Assert.Empty(Rows());
     }
 
     [Fact]
-    public void Unfinished_import_is_still_selected()
+    public void Older_guid_in_an_unchanged_work_package_is_no_other_plan()
     {
-        // The import stores the state before it marks the work package, which still carries the old GUID.
         PlanTask a = _world.Task("A", 4, 5);
         _world.Send();
         _world.Wp(a).MspGuid = SyncState.FormatGuid(Guid.NewGuid());
+        Assert.Empty(Rows());
+        a.Name = "A2";
 
         PreviewRow row = Assert.Single(Rows());
 
@@ -122,6 +126,7 @@ public class PreviewTests
         _world.Send();
         _world.Wp(a).MspGuid = null;
         _world.Wp(a).LockVersion++;
+        a.Name = "A2";
 
         Assert.True(Assert.Single(Rows()).SelectedByDefault);
     }

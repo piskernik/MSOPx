@@ -22,6 +22,12 @@ namespace MSOPx.AddIn
         private readonly MSProject.PjField _state;
         private readonly MSProject.PjField? _spent;
         private readonly Dictionary<Guid, int> _uniqueIds = new Dictionary<Guid, int>();
+        private LinkLedger _ledger;
+        private string _savedLedger;
+        private LinkNumbers _numbersOfTasks;
+
+        /// <summary>Null if the plan has none.</summary>
+        private string _savedNumbers;
 
         public ProjectAdapter(MSProject.Project project, FieldNumbers numbers)
         {
@@ -31,11 +37,55 @@ namespace MSOPx.AddIn
             _status = Field("Text", numbers.Status);
             _state = Field("Text", numbers.State);
             _spent = numbers.Spent == 0 ? (MSProject.PjField?)null : Field("Number", numbers.Spent);
+            LoadLedger();
         }
+
+        /// <summary>Call after links have been added. The plan has to be saved by the user as always.</summary>
+        public void SaveLedger()
+        {
+            string text = _ledger.ToString();
+            if (text != _savedLedger)
+            {
+                ConnectionSettings.WriteLedger(_project, _ledger);
+                _savedLedger = text;
+            }
+
+            string numbers = _numbersOfTasks.ToString();
+            if (numbers != _savedNumbers)
+            {
+                ConnectionSettings.WriteNumbers(_project, _numbersOfTasks);
+                _savedNumbers = numbers;
+            }
+        }
+
+        /// <summary>True if only the user can tell whether the links are still valid.</summary>
+        public bool MayBeSavedCopy(PlanSnapshot plan) => _savedNumbers == null && LinkNumbers.LooksLikeSavedCopy(plan);
+
+        /// <summary>Takes effect with the next <see cref="Read"/>.</summary>
+        public void KeepLinks(PlanSnapshot plan) => _numbersOfTasks = LinkNumbers.Assume(plan);
+
+        /// <summary>The ids of another OpenProject project mean nothing.</summary>
+        public void ForgetLedger()
+        {
+            _ledger = new LinkLedger();
+            _numbersOfTasks = new LinkNumbers();
+            SaveLedger();
+        }
+
+        private void LoadLedger()
+        {
+            _ledger = ConnectionSettings.ReadLedger(_project);
+            _savedLedger = _ledger.ToString();
+            LinkNumbers numbers = ConnectionSettings.ReadNumbers(_project);
+            _numbersOfTasks = numbers ?? new LinkNumbers();
+            _savedNumbers = numbers?.ToString();
+        }
+
+        public MSProject.Project Project => _project;
 
         public PlanSnapshot Read()
         {
-            var plan = new PlanSnapshot { MinutesPerDay = (int)Math.Round(_project.HoursPerDay * 60) };
+            var plan = new PlanSnapshot { MinutesPerDay = (int)Math.Round(_project.HoursPerDay * 60), Ledger = _ledger };
             _uniqueIds.Clear();
             foreach (MSProject.Task task in Tasks())
             {
@@ -47,6 +97,7 @@ namespace MSOPx.AddIn
                 var planTask = new PlanTask
                 {
                     Guid = guid,
+                    UniqueId = task.UniqueID,
                     ParentGuid = parent == null || parent.UniqueID == 0 ? (Guid?)null : Guid.Parse(parent.Guid),
                     Name = task.Name ?? "",
                     IsSummary = Convert.ToBoolean(task.Summary),
@@ -65,6 +116,12 @@ namespace MSOPx.AddIn
                     SpentHours = _spent == null ? (double?)null : ReadNumber(task, _spent.Value),
                 };
                 plan.Tasks.Add(planTask);
+                if (WorkPackageLink.IdOf(planTask) is int linked)
+                {
+                    // Also completes plans of versions before 0.14.
+                    _ledger.Add(linked);
+                }
+
                 foreach (MSProject.Assignment assignment in task.Assignments)
                 {
                     if (assignment.ResourceType == MSProject.PjResourceTypes.pjResourceTypeWork
@@ -84,6 +141,7 @@ namespace MSOPx.AddIn
                 }
             }
 
+            _numbersOfTasks.Restore(plan);
             return plan;
         }
 
@@ -96,9 +154,10 @@ namespace MSOPx.AddIn
             return task == null || IsExternal(task) ? null : WorkPackageLink.IdOf(new PlanTask
             {
                 Guid = Guid.Parse(task.Guid),
+                UniqueId = task.UniqueID,
                 WorkPackageIdText = task.GetField(Field("Text", numbers.Id)),
                 SyncStateText = task.GetField(Field("Text", numbers.State)),
-            });
+            }, ConnectionSettings.ReadNumbers(project) ?? new LinkNumbers());
         }
 
         /// <summary>People and machines of the plan. Blank rows are null.</summary>
@@ -112,6 +171,8 @@ namespace MSOPx.AddIn
             MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[taskGuid]];
             task.SetField(_id, workPackageId.ToString(CultureInfo.InvariantCulture));
             task.SetField(_state, syncState);
+            _ledger.Add(workPackageId);
+            _numbersOfTasks.Set(workPackageId, _uniqueIds[taskGuid]);
         }
 
         /// <summary>Removes the link to the work package. The next comparison treats the task as new.</summary>
@@ -169,19 +230,20 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>
-        /// Takes over progress, status and spent time as a single undo step. If that moves any dates, everything is undone
-        /// and the moved tasks are returned: dates are led by Project and must not change here.
+        /// Takes over progress, status and spent time and adds the rows as new tasks, all as a single undo step. If that
+        /// moves any other task, everything is undone: dates are led by Project and must not change here.
         /// </summary>
-        public ISet<Guid> Apply(IEnumerable<PullItem> items, string undoLabel)
+        public PullResult Apply(IReadOnlyList<PullItem> items, ImportPlan import, IReadOnlyList<ImportRow> rows, string undoLabel)
         {
             NameSpentField();
             MSProject.Application application = _project.Application;
-            Dictionary<Guid, string> before = ReadDates();
+            MSProject.PjCalculation calculation = application.Calculation;
+            var result = new PullResult();
             bool completed = false, changed = false;
-            var moved = new HashSet<Guid>();
             application.OpenUndoTransaction(undoLabel);
             try
             {
+                Dictionary<Guid, string> before = ReadDates();
                 foreach (PullItem item in items)
                 {
                     MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[item.TaskGuid]];
@@ -204,28 +266,129 @@ namespace MSOPx.AddIn
                     }
                 }
 
-                foreach (KeyValuePair<Guid, string> pair in ReadDates())
+                result.Moved = Moved(before, ReadDates());
+                if (result.Moved.Count == 0 && rows.Count > 0)
                 {
-                    if (before[pair.Key] != pair.Value)
-                    {
-                        moved.Add(pair.Key);
-                    }
+                    changed = true;
+                    application.ScreenUpdating = false;
+                    application.Calculation = MSProject.PjCalculation.pjManual;
+
+                    // Otherwise pending changes of the user would look like an effect of the new tasks.
+                    application.CalculateProject();
+                    AddToPlan(import, rows, result);
                 }
 
-                completed = true;
+                completed = result.Moved.Count == 0 && result.Culprits.Count == 0;
+                if (completed)
+                {
+                    SaveLedger();
+                }
+
+                return result;
             }
             finally
             {
+                application.Calculation = calculation;
+                application.ScreenUpdating = true;
                 application.CloseUndoTransaction();
                 // Undoing an empty transaction would hit the last change made by the user.
-                if (changed && (!completed || moved.Count > 0))
+                if (changed && !completed)
                 {
+                    LoadLedger();
                     application.EditUndo();
                 }
             }
-
-            return moved;
         }
+
+        private void AddToPlan(ImportPlan import, IReadOnlyList<ImportRow> rows, PullResult result)
+        {
+            PlanSnapshot before = Read();
+            Dictionary<Guid, string> dates = ReadDates(false);
+            var tasks = new Dictionary<int, MSProject.Task>();
+            var parents = new HashSet<int?>(rows.Select(r => r.WorkPackage.ParentId));
+            foreach (ImportRow row in rows)
+            {
+                MSProject.Task parent = row.Level > 1 ? tasks[row.WorkPackage.ParentId.Value]
+                    : row.ParentTaskGuid is Guid guid ? _project.Tasks.UniqueID[_uniqueIds[guid]] : null;
+                tasks[row.WorkPackage.Id] = Create(row, parents.Contains(row.WorkPackage.Id), AddLastChild(row.Name, parent));
+            }
+
+            var created = new HashSet<int>(tasks.Keys);
+            foreach (KeyValuePair<int, Guid> pair in import.TasksInPlan)
+            {
+                tasks[pair.Key] = _project.Tasks.UniqueID[_uniqueIds[pair.Value]];
+            }
+
+            // Links that push other tasks of the plan are tried at the end.
+            int refused = AddLinks(import.Links.Where(l => created.Contains(l.SuccessorId)), tasks).Refused;
+            int manual = KeepDates(import, rows);
+            ISet<Guid> moved = Moved(dates, ReadDates(false));
+            if (moved.Count == 0)
+            {
+                (List<MSProject.TaskDependency> added, int alsoRefused) =
+                    AddLinks(import.Links.Where(l => !created.Contains(l.SuccessorId)), tasks);
+                refused += alsoRefused;
+                while (added.Count > 0)
+                {
+                    _project.Application.CalculateProject();
+                    ISet<Guid> pushed = Moved(dates, ReadDates(false));
+                    if (pushed.Count == 0)
+                    {
+                        break;
+                    }
+
+                    List<MSProject.TaskDependency> causes = added.Where(d => pushed.Contains(Guid.Parse(d.To.Guid))).ToList();
+                    foreach (MSProject.TaskDependency link in causes.Count > 0 ? causes : added.ToList())
+                    {
+                        added.Remove(link);
+                        link.Delete();
+                        result.LinksLeftOut++;
+                    }
+                }
+            }
+
+            int deviating = Finish(import, rows, tasks);
+            PlanSnapshot after = Read();
+            Dictionary<Guid, Guid?> outline = after.Tasks.ToDictionary(t => t.Guid, t => t.ParentGuid);
+            if (before.Tasks.Any(t => outline[t.Guid] != t.ParentGuid))
+            {
+                throw new InvalidOperationException(Texts.Get("OutlineChanged"));
+            }
+
+            if (moved.Count > 0 || Moved(dates, ReadDates(false)).Count > 0)
+            {
+                result.Culprits = import.FindCulprits(rows, before);
+            }
+
+            result.Import = new ImportResult(created.Count, manual, deviating, refused);
+        }
+
+        /// <summary>Adds a task below the last one of the branch, or at the end of the plan if there is no parent.</summary>
+        private MSProject.Task AddLastChild(string name, MSProject.Task parent)
+        {
+            if (parent == null)
+            {
+                return SetLevel(_project.Tasks.Add(name), 1);
+            }
+
+            MSProject.Task last = parent;
+            while (last.OutlineChildren.Count > 0)
+            {
+                last = last.OutlineChildren[last.OutlineChildren.Count];
+            }
+
+            MSProject.Task task = last.ID < _project.Tasks.Count ? _project.Tasks.Add(name, last.ID + 1) : _project.Tasks.Add(name);
+            return SetLevel(task, parent.OutlineLevel + 1);
+        }
+
+        private static MSProject.Task SetLevel(MSProject.Task task, int level)
+        {
+            task.OutlineLevel = (short)level;
+            return task;
+        }
+
+        private static ISet<Guid> Moved(Dictionary<Guid, string> before, Dictionary<Guid, string> after) =>
+            new HashSet<Guid>(before.Where(p => after.TryGetValue(p.Key, out string dates) && dates != p.Value).Select(p => p.Key));
 
         /// <summary>
         /// Creates the rows as tasks, as a single undo step. Tasks are scheduled automatically. Where that
@@ -237,7 +400,6 @@ namespace MSOPx.AddIn
             MSProject.Application application = _project.Application;
             MSProject.PjCalculation calculation = application.Calculation;
             bool completed = false, changed = false;
-            int manual = 0, failedLinks = 0;
             var tasks = new Dictionary<int, MSProject.Task>();
             application.OpenUndoTransaction(undoLabel);
             try
@@ -256,67 +418,16 @@ namespace MSOPx.AddIn
                 foreach (ImportRow row in rows)
                 {
                     changed = true;
-                    tasks[row.WorkPackage.Id] = Create(row, parents.Contains(row.WorkPackage.Id));
+                    tasks[row.WorkPackage.Id] = Create(row, parents.Contains(row.WorkPackage.Id),
+                        SetLevel(_project.Tasks.Add(row.Name), row.Level));
                 }
 
-                foreach (ImportLink link in import.Links)
-                {
-                    if (tasks.TryGetValue(link.PredecessorId, out MSProject.Task predecessor)
-                        && tasks.TryGetValue(link.SuccessorId, out MSProject.Task successor))
-                    {
-                        try
-                        {
-                            // Minutes. Project accepts whole numbers only, no double.
-                            successor.TaskDependencies.Add(predecessor, MSProject.PjTaskLinkType.pjFinishToStart,
-                                (int)Math.Round(link.LagDays * _project.HoursPerDay * 60));
-                        }
-                        catch (COMException error)
-                        {
-                            // Project refuses links that are circular by way of a summary.
-                            Log.Write(error);
-                            failedLinks++;
-                        }
-                    }
-                }
-
-                Dictionary<int, ImportRow> byId = rows.ToDictionary(r => r.WorkPackage.Id);
-                IReadOnlyList<Guid> deviations;
-                while (true)
-                {
-                    application.CalculateProject();
-                    deviations = import.FindDeviations(Read());
-                    int before = manual;
-                    foreach (Guid guid in deviations)
-                    {
-                        MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[guid]];
-                        if (!Convert.ToBoolean(task.Manual))
-                        {
-                            ImportRow row = byId[int.Parse(task.GetField(_id), CultureInfo.InvariantCulture)];
-                            task.Manual = true;
-                            task.Start = StartOf(row);
-                            task.Finish = row.IsMilestone ? StartOf(row) : At(row.Finish.Value, DayEnd);
-                            manual++;
-                        }
-                    }
-
-                    if (manual == before)
-                    {
-                        break;
-                    }
-                }
-
-                foreach (ImportRow row in rows)
-                {
-                    if (!parents.Contains(row.WorkPackage.Id) && row.Start != null && row.WorkPackage.PercentageDone > 0)
-                    {
-                        tasks[row.WorkPackage.Id].PercentComplete = row.WorkPackage.PercentageDone.Value;
-                    }
-                }
-
-                application.CalculateProject();
-                deviations = import.FindDeviations(Read());
+                int failedLinks = AddLinks(import.Links, tasks).Refused;
+                int manual = KeepDates(import, rows);
+                int deviating = Finish(import, rows, tasks);
+                SaveLedger();
                 completed = true;
-                return new ImportResult(tasks.Count, manual, deviations.Count, failedLinks);
+                return new ImportResult(tasks.Count, manual, deviating, failedLinks);
             }
             finally
             {
@@ -325,16 +436,91 @@ namespace MSOPx.AddIn
                 application.CloseUndoTransaction();
                 if (changed && !completed)
                 {
+                    LoadLedger();
                     application.EditUndo();
                 }
             }
         }
 
-        private MSProject.Task Create(ImportRow row, bool isSummary)
+        private (List<MSProject.TaskDependency> Added, int Refused) AddLinks(IEnumerable<ImportLink> links,
+            IReadOnlyDictionary<int, MSProject.Task> tasks)
         {
-            MSProject.Task task = _project.Tasks.Add(row.Name);
+            var added = new List<MSProject.TaskDependency>();
+            int refused = 0;
+            foreach (ImportLink link in links)
+            {
+                if (tasks.TryGetValue(link.PredecessorId, out MSProject.Task predecessor)
+                    && tasks.TryGetValue(link.SuccessorId, out MSProject.Task successor))
+                {
+                    try
+                    {
+                        // Minutes. Project accepts whole numbers only, no double.
+                        added.Add(successor.TaskDependencies.Add(predecessor, MSProject.PjTaskLinkType.pjFinishToStart,
+                            (int)Math.Round(link.LagDays * _project.HoursPerDay * 60)));
+                    }
+                    catch (COMException error)
+                    {
+                        // Project refuses links that are circular by way of a summary.
+                        Log.Write(error);
+                        refused++;
+                    }
+                }
+            }
+
+            return (added, refused);
+        }
+
+        /// <summary>Schedules tasks manually until all have the dates of OpenProject. Returns how many.</summary>
+        private int KeepDates(ImportPlan import, IReadOnlyList<ImportRow> rows)
+        {
+            int manual = 0;
+            Dictionary<int, ImportRow> byId = rows.ToDictionary(r => r.WorkPackage.Id);
+            while (true)
+            {
+                _project.Application.CalculateProject();
+                IReadOnlyList<Guid> deviations = import.FindDeviations(Read());
+                int before = manual;
+                foreach (Guid guid in deviations)
+                {
+                    MSProject.Task task = _project.Tasks.UniqueID[_uniqueIds[guid]];
+                    if (!Convert.ToBoolean(task.Manual))
+                    {
+                        ImportRow row = byId[int.Parse(task.GetField(_id), CultureInfo.InvariantCulture)];
+                        task.Manual = true;
+                        task.Start = StartOf(row);
+                        task.Finish = row.IsMilestone ? StartOf(row) : At(row.Finish.Value, DayEnd);
+                        manual++;
+                    }
+                }
+
+                if (manual == before)
+                {
+                    return manual;
+                }
+            }
+        }
+
+        /// <summary>Progress comes last, because it fixes the start. Returns how many tasks have other dates than in OpenProject.</summary>
+        private int Finish(ImportPlan import, IReadOnlyList<ImportRow> rows, IReadOnlyDictionary<int, MSProject.Task> tasks)
+        {
+            var parents = new HashSet<int?>(rows.Select(r => r.WorkPackage.ParentId));
+            foreach (ImportRow row in rows)
+            {
+                if (!parents.Contains(row.WorkPackage.Id) && row.Start != null && row.WorkPackage.PercentageDone > 0)
+                {
+                    tasks[row.WorkPackage.Id].PercentComplete = row.WorkPackage.PercentageDone.Value;
+                }
+
+                _ledger.Add(row.WorkPackage);
+            }
+
+            _project.Application.CalculateProject();
+            return import.FindDeviations(Read()).Count;
+        }
+
+        private MSProject.Task Create(ImportRow row, bool isSummary, MSProject.Task task)
+        {
             task.Manual = false;
-            task.OutlineLevel = (short)row.Level;
             if (!isSummary && row.IsMilestone)
             {
                 task.Duration = 0;
@@ -374,11 +560,16 @@ namespace MSOPx.AddIn
 
         private static DateTime At(DateTime day, object time) => day.Date + Convert.ToDateTime(time).TimeOfDay;
 
-        private Dictionary<Guid, string> ReadDates()
+        private Dictionary<Guid, string> ReadDates(bool withSummaries = true)
         {
             var dates = new Dictionary<Guid, string>();
             foreach (MSProject.Task task in Tasks())
             {
+                if (!withSummaries && Convert.ToBoolean(task.Summary))
+                {
+                    continue;
+                }
+
                 object start = task.Start, finish = task.Finish;
                 dates[Guid.Parse(task.Guid)] = string.Format(CultureInfo.InvariantCulture, "{0:s}|{1:s}", start, finish);
             }
@@ -506,6 +697,22 @@ namespace MSOPx.AddIn
 
         private static double ToDouble(object value) =>
             value is string || value == null ? 0 : Convert.ToDouble(value, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>If <see cref="Moved"/> or <see cref="Culprits"/> has entries, nothing was taken over.</summary>
+    internal sealed class PullResult
+    {
+        /// <summary>Tasks whose dates changed because of progress.</summary>
+        public ISet<Guid> Moved { get; set; } = new HashSet<Guid>();
+
+        /// <summary>New rows that would have moved other tasks.</summary>
+        public IReadOnlyList<ImportRow> Culprits { get; set; } = new ImportRow[0];
+
+        /// <summary>Relations to tasks of the plan that would have moved them.</summary>
+        public int LinksLeftOut { get; set; }
+
+        /// <summary>Null if no tasks were added.</summary>
+        public ImportResult Import { get; set; }
     }
 
     internal sealed class ImportResult

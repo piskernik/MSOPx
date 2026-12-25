@@ -478,8 +478,7 @@
     <value>Show log file</value>
   </data>
   <data name="NothingLinked" xml:space="preserve">
-    <value>No task in this plan is linked to a work package yet. "Get" only takes over status and progress of linked tasks, it does not create tasks.
-Send the tasks first. You can import an existing OpenProject project into an empty plan.</value>
+    <value>No task in this plan is linked to a work package yet. Send the tasks first to compare status and progress.</value>
   </data>
   <data name="ImportTitle" xml:space="preserve">
     <value>Import from {0}</value>
@@ -499,14 +498,11 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   <data name="Column_Finish" xml:space="preserve">
     <value>Finish</value>
   </data>
-  <data name="Field_MspGuid" xml:space="preserve">
-    <value>Link</value>
-  </data>
   <data name="ImportFound" xml:space="preserve">
     <value>{0} work packages, {1} of them selected. Nothing has been changed yet.</value>
   </data>
   <data name="ImportMeaning" xml:space="preserve">
-    <value>After the import Project leads names, outline, dates and relations. In OpenProject the work packages get the "MSP GUID" of their task and are scheduled manually.</value>
+    <value>After the import Project leads names, outline, dates and relations. The import changes nothing in OpenProject.</value>
   </data>
   <data name="NothingToImport" xml:space="preserve">
     <value>The OpenProject project contains no work packages.</value>
@@ -517,8 +513,11 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   <data name="ImportUndoLabel" xml:space="preserve">
     <value>MSOPx: Import from OpenProject</value>
   </data>
-  <data name="Linking" xml:space="preserve">
-    <value>Linking work packages: {0} of {1}</value>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading work packages: {0} of {1}</value>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Creating tasks. Project does not respond for a moment …</value>
   </data>
   <data name="Imported" xml:space="preserve">
     <value>{0} tasks imported.</value>
@@ -532,14 +531,88 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   <data name="ImportLinksRefused" xml:space="preserve">
     <value>Project refused {0} relations.</value>
   </data>
+  <data name="Outside_NewInOpenProject" xml:space="preserve">
+    <value>{0} new in OpenProject</value>
+  </data>
+  <data name="Outside_DeletedInPlan" xml:space="preserve">
+    <value>{0} deleted from the plan</value>
+  </data>
+  <data name="Outside_Orphan" xml:space="preserve">
+    <value>{0} of another plan</value>
+  </data>
+  <data name="ShowOutside" xml:space="preserve">
+    <value>Show what is not in the plan: {0}</value>
+  </data>
+  <data name="Action_NewInOpenProject" xml:space="preserve">
+    <value>New in OpenProject</value>
+  </data>
+  <data name="Action_DeletedInPlan" xml:space="preserve">
+    <value>Deleted from the plan</value>
+  </data>
+  <data name="NewNotInPlan" xml:space="preserve">
+    <value>{0} work packages are new in OpenProject. Select what the plan should contain.</value>
+  </data>
+  <data name="NewNotInPlan_One" xml:space="preserve">
+    <value>1 work package is new in OpenProject. Select it if the plan should contain it.</value>
+  </data>
+  <data name="SelectNew" xml:space="preserve">
+    <value>Select new ones</value>
+  </data>
+  <data name="PlacedBelow" xml:space="preserve">
+    <value>goes below "{0}"</value>
+  </data>
+  <data name="TasksAdded" xml:space="preserve">
+    <value>{0} tasks created.</value>
+  </data>
+  <data name="TasksAdded_One" xml:space="preserve">
+    <value>1 task created.</value>
+  </data>
+  <data name="LinksLeftOut" xml:space="preserve">
+    <value>{0} relations are missing in the plan, because they would have moved other tasks.</value>
+  </data>
+  <data name="LinksLeftOut_One" xml:space="preserve">
+    <value>1 relation is missing in the plan, because it would have moved other tasks.</value>
+  </data>
+  <data name="WouldMoveOthers" xml:space="preserve">
+    <value>Would move other tasks of the plan.</value>
+  </data>
+  <data name="OutlineChanged" xml:space="preserve">
+    <value>Project would have changed the outline of other tasks. Nothing was taken over.</value>
+  </data>
+  <data name="NewHint" xml:space="preserve">
+    <value>"Get" can add it to the plan.</value>
+  </data>
+  <data name="Import_ParentBecomesSummary" xml:space="preserve">
+    <value>The task of the parent would become a summary task and lose its own dates.</value>
+  </data>
+  <data name="Import_SameName" xml:space="preserve">
+    <value>The plan has a task with this name that was not sent yet. It may be the same one.</value>
+  </data>
+  <data name="Import_DeletedInPlan" xml:space="preserve">
+    <value>Had a task in this plan before. Taking it over creates a new one.</value>
+  </data>
+  <data name="SavedCopyQuestion" xml:space="preserve">
+    <value>This plan contains links to work packages that do not belong to its tasks. This happens if the plan was saved under another name.
+
+Did you save it under another name and want to go on with its links?
+
+Yes: the tasks stay linked to their work packages.
+No: the tasks count as new, "Send" would create new work packages. Choose this if you pasted the tasks from another plan.</value>
+  </data>
+  <data name="ChangesTaken" xml:space="preserve">
+    <value>{0} changes taken over.</value>
+  </data>
+  <data name="ChangesTaken_One" xml:space="preserve">
+    <value>1 change taken over.</value>
+  </data>
+  <data name="UndoHint" xml:space="preserve">
+    <value>Ctrl+Z in Project undoes everything in one step.</value>
+  </data>
   <data name="ImportSave" xml:space="preserve">
     <value>Please save the plan to keep the links.</value>
   </data>
-  <data name="ImportNotLinked" xml:space="preserve">
-    <value>Not all work packages are marked in OpenProject yet. Please save the plan. "Send" completes this.</value>
-  </data>
   <data name="Import_BelongsToPlan" xml:space="preserve">
-    <value>Already belongs to a plan, or an import was undone. Importing it takes it away from the other plan.</value>
+    <value>Already belongs to a plan. If you send changes later, that plan loses it.</value>
   </data>
   <data name="Import_NoDates" xml:space="preserve">
     <value>No dates. Project would use the start of the plan.</value>
@@ -551,7 +624,7 @@ Send the tasks first. You can import an existing OpenProject project into an emp
     <value>"Send" will change the type to the one chosen under "Connect".</value>
   </data>
   <data name="Import_ParentElsewhere" xml:space="preserve">
-    <value>The parent belongs to another project. "Send" would remove it.</value>
+    <value>The parent has no task in this plan. "Send" would remove it.</value>
   </data>
   <data name="Import_RelationNotImported" xml:space="preserve">
     <value>A relation other than "follows" is not imported.</value>
@@ -721,12 +794,6 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   <data name="NothingToOpen" xml:space="preserve">
     <value>Please select a task that you have already sent or imported.</value>
   </data>
-  <data name="ShowOrphans" xml:space="preserve">
-    <value>Show {0} work packages that are not in this plan</value>
-  </data>
-  <data name="ShowOrphans_One" xml:space="preserve">
-    <value>Show 1 work package that is not in this plan</value>
-  </data>
   <data name="TakenOver" xml:space="preserve">
     <value>{0} of them are not selected, because their work packages belong to another plan by now.</value>
   </data>
@@ -735,12 +802,6 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   </data>
   <data name="Warning_LinkTakenOver" xml:space="preserve">
     <value>Belongs to another plan by now. Sending takes it away from that plan.</value>
-  </data>
-  <data name="Link_ThisPlan" xml:space="preserve">
-    <value>this plan</value>
-  </data>
-  <data name="Link_OtherPlan" xml:space="preserve">
-    <value>another plan</value>
   </data>
   <data name="ChangesFound_One" xml:space="preserve">
     <value>1 change. Nothing has been written yet.</value>

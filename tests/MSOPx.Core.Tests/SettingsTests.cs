@@ -59,6 +59,9 @@ public class SettingsTests
     private static object?[] Values(RemoteWorkPackage w) =>
         [w.Subject, w.TypeId, w.ParentId, w.StartDate, w.DueDate, w.ScheduleManually, w.EstimatedHours, w.AssigneeId];
 
+    /// <summary>Without "Other parent", which has no task.</summary>
+    private SyncItem[] TaskItems() => _w.Diff().Items.Where(i => i.TaskGuid != null).ToArray();
+
     private SyncWarning[] Kept() => _w.Diff().Warnings.Where(x => x.Code == WarningCode.KeptInOpenProject).ToArray();
 
     [Fact]
@@ -112,12 +115,12 @@ public class SettingsTests
         Settings.Off.Add(field);
         PlanField other = field == PlanField.Name ? PlanField.Dates : PlanField.Name;
         ChangeInProject(task, other);
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
         _w.Send();
         Settings.Off.Clear();
         Assert.False(_w.Diff().HasChanges);
         ChangeInProject(task, field);
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
         _w.Send();
         Assert.False(_w.Diff().HasChanges);
     }
@@ -130,10 +133,10 @@ public class SettingsTests
         Settings.Off.Add(field);
         ChangeInOpenProject(_w.Wp(task), field);
         ChangeInProject(task, field == PlanField.Name ? PlanField.Dates : PlanField.Name);
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
         _w.Send();
         Settings.Off.Clear();
-        Assert.Equal(SyncAction.Conflict, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Conflict, Assert.Single(TaskItems()).Action);
     }
 
     [Theory]
@@ -151,7 +154,7 @@ public class SettingsTests
 
         PlanField other = field == PlanField.Name ? PlanField.Effort : PlanField.Name;
         ChangeInProject(task, other);
-        SyncItem item = Assert.Single(_w.Diff().Items);
+        SyncItem item = Assert.Single(TaskItems());
         Assert.Equal((SyncAction.Update, 1), (item.Action, item.Changes.Count));
         _w.Send();
         before[other == PlanField.Name ? 0 : 6] = other == PlanField.Name ? "Project" : 8m;
@@ -161,7 +164,7 @@ public class SettingsTests
         Assert.False(_w.Diff().HasChanges);
         Assert.Single(Kept());
         Settings.OpenProjectWins.Clear();
-        Assert.Equal(SyncAction.Conflict, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Conflict, Assert.Single(TaskItems()).Action);
     }
 
     [Theory]
@@ -171,7 +174,7 @@ public class SettingsTests
         PlanTask task = Linked();
         Settings.OpenProjectWins.UnionWith(Leading);
         ChangeInProject(task, field);
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
         _w.Send();
         Assert.False(_w.Diff().HasChanges);
         Assert.Empty(_w.Diff().Warnings);
@@ -183,7 +186,7 @@ public class SettingsTests
         PlanTask task = Linked();
         _w.Wp(task).Subject = task.Name = "Same on both sides";
         task.Finish = World.Day(6).AddHours(17);
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
     }
 
     [Fact]
@@ -218,7 +221,7 @@ public class SettingsTests
         Assert.False(_w.Diff().HasChanges);
         Assert.Empty(_w.Diff().Warnings);
         Settings.Off.Clear();
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
         _w.Send();
         Assert.Equal((World.Day(4), World.Day(5), 16m, 20), (wp.StartDate, wp.DueDate, wp.EstimatedHours, wp.AssigneeId));
     }
@@ -297,7 +300,7 @@ public class SettingsTests
     {
         PlanTask task = Linked();
         task.SyncStateText = _w.OldState(task);
-        Assert.Empty(_w.Diff().Items);
+        Assert.Empty(TaskItems());
         Assert.Empty(_w.Diff().StateUpdates);
         Settings.Off.Add(field);
         ChangeInProject(task, field == PlanField.Name ? PlanField.Effort : PlanField.Name);
@@ -305,7 +308,7 @@ public class SettingsTests
         Assert.StartsWith("v3|", task.SyncStateText);
         Settings.Off.Clear();
         ChangeInProject(task, field);
-        Assert.Equal(SyncAction.Update, Assert.Single(_w.Diff().Items).Action);
+        Assert.Equal(SyncAction.Update, Assert.Single(TaskItems()).Action);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ namespace MSOPx.AddIn
     /// <summary>Shows all changes and sends the selected ones. Nothing is written before the user clicks "Send".</summary>
     internal sealed class SyncDialog : CompareDialog
     {
-        private readonly CheckBox _showOrphans;
+        private readonly CheckBox _showOutside;
         private readonly Button _selectAll;
         private readonly Button _unlink;
         private readonly Button _send;
@@ -24,20 +24,20 @@ namespace MSOPx.AddIn
         private Dictionary<int, string> _userNames = new Dictionary<int, string>();
 
         public SyncDialog(MSProject.Project project, ConnectionSettings settings, string token)
-            : this(project, settings, token, new CheckBox { Name = "ShowOrphans", AutoSize = true, Visible = false },
+            : this(project, settings, token, new CheckBox { Name = "ShowOutside", AutoSize = true, Visible = false },
                 new Button { Name = "SelectAll", Text = Texts.Get("SelectAll"), AutoSize = true, Visible = false },
                 new Button { Name = "Unlink", Text = Texts.Get("Unlink"), AutoSize = true },
                 new Button { Name = "Send", Text = Texts.Get("Send"), AutoSize = true })
         {
         }
 
-        private SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, CheckBox showOrphans,
+        private SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, CheckBox showOutside,
             Button selectAll, Button unlink, Button send)
             : base(project, settings, token, "SendTitle", true,
                 new[] { ("Action", 12), ("Task", 22), ("Old", 20), ("New", 22), ("Warning", 24), ("Result", 20) },
-                showOrphans, selectAll, unlink, send)
+                showOutside, selectAll, unlink, send)
         {
-            _showOrphans = showOrphans;
+            _showOutside = showOutside;
             _selectAll = selectAll;
             _unlink = unlink;
             _send = send;
@@ -46,21 +46,21 @@ namespace MSOPx.AddIn
             _send.Click += async (s, e) => await RunAsync(SendAsync);
             _unlink.Click += (s, e) => Unlink();
             _selectAll.Click += (s, e) => FillGrid(SelectAllRows);
-            _showOrphans.CheckedChanged += (s, e) => FillGrid(ShowOrphans);
+            _showOutside.CheckedChanged += (s, e) => FillGrid(ShowOutside);
         }
 
         protected override void ClearChanges()
         {
             _syncPlan = null;
             _rows = new PreviewRow[0];
-            _showOrphans.Visible = _selectAll.Visible = false;
+            _showOutside.Visible = _selectAll.Visible = false;
         }
 
         protected override void UpdateActions(bool idle)
         {
             if (_send != null)
             {
-                _showOrphans.Enabled = idle;
+                _showOutside.Enabled = idle;
                 _selectAll.Enabled = idle && _syncPlan != null;
                 _unlink.Enabled = idle && MissingRows().Any();
                 _send.Enabled = idle && _syncPlan != null
@@ -79,7 +79,7 @@ namespace MSOPx.AddIn
             }
 
             _rows = Preview.Build(Plan, _syncPlan);
-            PreviewRow[] rows = _rows.Where(r => !r.IsOrphan).ToArray();
+            PreviewRow[] rows = _rows.Where(r => !r.IsOutsidePlan).ToArray();
             Grid.Rows.Clear();
             Grid.Columns["Result"].Visible = false;
             foreach (PreviewRow row in rows)
@@ -111,10 +111,11 @@ namespace MSOPx.AddIn
                 }
             }
 
-            int orphans = _rows.Count - rows.Length;
-            _showOrphans.Text = Texts.Count("ShowOrphans", orphans);
-            _showOrphans.Visible = orphans > 0;
-            ShowOrphans();
+            string[] outside = _rows.Where(r => r.IsOutsidePlan).GroupBy(r => r.Item.Action)
+                .Select(g => Texts.Format("Outside_" + g.Key, g.Count())).ToArray();
+            _showOutside.Text = Texts.Format("ShowOutside", string.Join(", ", outside));
+            _showOutside.Visible = outside.Length > 0;
+            ShowOutside();
 
             int writing = rows.Count(r => r.CanSelect), takenOver = rows.Count(r => r.CanSelect && !r.SelectedByDefault);
             _selectAll.Visible = takenOver > 0;
@@ -125,18 +126,20 @@ namespace MSOPx.AddIn
         }
 
         /// <summary>Adds or removes the rows at the end. The other rows keep their selection and results.</summary>
-        private void ShowOrphans()
+        private void ShowOutside()
         {
-            while (Grid.Rows.Count > 0 && ((PreviewRow)Grid.Rows[Grid.Rows.Count - 1].Tag).IsOrphan)
+            while (Grid.Rows.Count > 0 && ((PreviewRow)Grid.Rows[Grid.Rows.Count - 1].Tag).IsOutsidePlan)
             {
                 Grid.Rows.RemoveAt(Grid.Rows.Count - 1);
             }
 
-            foreach (PreviewRow row in _rows.Where(r => r.IsOrphan && _showOrphans.Checked))
+            foreach (PreviewRow row in _rows.Where(r => r.IsOutsidePlan && _showOutside.Checked))
             {
                 DataGridViewRow line = AddRow(row, false);
                 line.Cells["Action"].Value = Texts.Action(row);
                 line.Cells["Task"].Value = row.Title;
+                line.Cells["Old"].Value = "#" + row.Item.WorkPackageId;
+                line.Cells["Warning"].Value = row.Item.Action == SyncAction.NewInOpenProject ? Texts.Get("NewHint") : "";
             }
         }
 
@@ -185,12 +188,6 @@ namespace MSOPx.AddIn
 
         private string FieldText(SyncItem item, FieldChange change, string value)
         {
-            if (change.Field == SyncField.MspGuid)
-            {
-                return Texts.Get("Field_MspGuid") + ": " + (string.IsNullOrEmpty(value) ? "–"
-                    : Texts.Get(value == change.NewValue ? "Link_ThisPlan" : "Link_OtherPlan"));
-            }
-
             bool isDate = change.Field == SyncField.DueDate && _syncPlan.Desired[item.TaskGuid.Value].IsMilestone;
             return Texts.Get(isDate ? "Field_Date" : "Field_" + change.Field) + ": " + Texts.Value(change.Field, value, TypeNames, _userNames);
         }
@@ -198,23 +195,15 @@ namespace MSOPx.AddIn
         private async Task SendAsync(CancellationToken cancellation)
         {
             IsWriting = true;
-            Progress.Style = ProgressBarStyle.Blocks;
             PreviewRow[] selected = SelectedRows<PreviewRow>().ToArray();
-            var progress = new UiProgress(p =>
-            {
-                Progress.Maximum = Math.Max(p.Total, 1);
-                Progress.Value = p.Done;
-                if (!cancellation.IsCancellationRequested)
-                {
-                    Message = Texts.Format("Sending", p.Done, p.Total);
-                }
-            });
+            var progress = new UiProgress(p => ShowProgress("Sending", p.Done, p.Total, cancellation));
 
             SyncPlan syncPlan = _syncPlan;
             _syncPlan = null;
             SendReport report = await new PlanSender(Client, Project, Adapter).SendAsync(Plan, Remote, syncPlan,
                 selected.Where(r => r.Item != null).Select(r => r.Item).ToList(),
                 selected.Where(r => r.Relation != null).Select(r => r.Relation).ToList(), progress, cancellation);
+            Adapter.SaveLedger();
             Log.Write("Sent: " + string.Join(", ", report.Results.GroupBy(r => r.Status).Select(g => g.Key + " " + g.Count()))
                 + $"; complete {report.IsComplete}, cancelled {report.WasCancelled}, not restored {report.RestoreErrors.Count}");
             Stopwatch watch = Stopwatch.StartNew();

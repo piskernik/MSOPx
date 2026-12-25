@@ -38,16 +38,15 @@ namespace MSOPx.Core
                 MapAssignee(task, desired, current, remote, options, result);
                 ApplySettings(task, desired, current, options.Settings, result);
                 result.DesiredMap[task.Guid] = desired;
-                Compare(task, desired, linker, result);
+                Compare(task, desired, linker, plan.Ledger, result);
             }
 
-            var linkedIds = new HashSet<int>(result.LinkMap.Values);
             foreach (RemoteWorkPackage wp in remote.WorkPackages)
             {
-                if (TaskLinker.GuidOf(wp) is Guid guid && !tasks.ContainsKey(guid) && !linkedIds.Contains(wp.Id))
+                if (linker.WhyWithoutTask(wp) is SyncAction reason)
                 {
                     result.ItemList.Add(new SyncItem(
-                        SyncAction.Orphan, null, wp.Id, wp.LockVersion, wp.Subject, Array.Empty<FieldChange>()));
+                        reason, null, wp.Id, wp.LockVersion, wp.Subject, Array.Empty<FieldChange>()));
                 }
             }
 
@@ -223,7 +222,8 @@ namespace MSOPx.Core
             return subject.Substring(0, length).TrimEnd();
         }
 
-        private static void Compare(PlanTask task, DesiredWorkPackage desired, TaskLinker linker, SyncPlan result)
+        private static void Compare(PlanTask task, DesiredWorkPackage desired, TaskLinker linker, LinkLedger ledger,
+            SyncPlan result)
         {
             if (linker.Missing.TryGetValue(task.Guid, out int missingId))
             {
@@ -244,19 +244,16 @@ namespace MSOPx.Core
 
             // Without a state there is no evidence of a change in OpenProject, so it is a plain update.
             bool isConflict = state != null && changes.Any(c => GroupOf(c.Field) is PlanField f && state.IsForeign(f, wp));
-            if (TaskLinker.GuidOf(wp) != task.Guid)
+            if (changes.Count > 0)
             {
-                changes.Add(new FieldChange(SyncField.MspGuid, wp.MspGuid, SyncState.FormatGuid(task.Guid)));
-
-                // An unfinished import finds an older GUID too, but in an unchanged work package.
-                if (state != null && state.LockVersion != wp.LockVersion && TaskLinker.GuidOf(wp) != null)
+                // The import leaves older GUIDs in place. The first change that is sent replaces them, a GUID alone
+                // is not worth a request.
+                if (state != null && state.LockVersion != wp.LockVersion && TaskLinker.GuidOf(wp) is Guid guid
+                    && guid != task.Guid && guid != task.FormerGuid && !ledger.HasSeenGuidOf(wp))
                 {
                     result.WarningList.Add(new SyncWarning(WarningCode.LinkTakenOver, task.Guid));
                 }
-            }
 
-            if (changes.Count > 0)
-            {
                 result.ItemList.Add(new SyncItem(isConflict ? SyncAction.Conflict : SyncAction.Update, task.Guid, wp.Id,
                     wp.LockVersion, desired.Subject, changes));
                 return;

@@ -17,7 +17,7 @@ namespace MSOPx.Core
             PredecessorTitle = predecessorTitle;
         }
 
-        /// <summary>Null for orphans. For relations the successor.</summary>
+        /// <summary>Null for work packages without a task. For relations the successor.</summary>
         public Guid? TaskGuid { get; }
 
         public string Title { get; }
@@ -32,8 +32,8 @@ namespace MSOPx.Core
         /// <summary>False if the work package belongs to another plan by now. Only the user can decide to take it back.</summary>
         public bool SelectedByDefault => CanSelect && !IsTakenOver;
 
-        /// <summary>Usually belongs to another plan in the same project.</summary>
-        public bool IsOrphan => Item?.Action == SyncAction.Orphan;
+        /// <summary>A work package without a task: new, deleted from the plan, or of another plan.</summary>
+        public bool IsOutsidePlan => Item != null && Item.TaskGuid == null;
 
         internal bool IsTakenOver { get; set; }
     }
@@ -81,7 +81,7 @@ namespace MSOPx.Core
             }
 
             // They must not hide the changes.
-            return rows.OrderBy(r => r.IsOrphan).ToList();
+            return rows.OrderBy(r => r.IsOutsidePlan ? r.Item!.Action : (SyncAction)(-1)).ToList();
         }
     }
 }
