@@ -14,6 +14,7 @@ namespace MSOPx.AddIn
         private readonly MSProject.Project _project;
         private readonly ConnectionSettings _settings;
         private readonly DataGridView _grid = new DataGridView { Name = "Settings", Dock = DockStyle.Fill };
+        private readonly CheckBox _earnedValue = new CheckBox { Name = "EarnedValue", AutoSize = true };
         private readonly Label _message = new Label { Name = "Message", AutoSize = true, Dock = DockStyle.Fill };
         private readonly Button _defaults = new Button { Name = "Defaults", AutoSize = true };
         private readonly Button _save = new Button { Name = "Save", AutoSize = true };
@@ -42,6 +43,7 @@ namespace MSOPx.AddIn
 
         private void Fill(SyncSettings settings)
         {
+            _earnedValue.Checked = settings.EarnedValue;
             _grid.Rows.Clear();
             foreach (PlanField field in Enum.GetValues(typeof(PlanField)))
             {
@@ -68,7 +70,7 @@ namespace MSOPx.AddIn
 
         private SyncSettings Read()
         {
-            var settings = new SyncSettings();
+            var settings = new SyncSettings { EarnedValue = _earnedValue.Checked };
             foreach (DataGridViewRow line in _grid.Rows)
             {
                 if (line.Cells["Synced"].Value is false)
@@ -96,7 +98,19 @@ namespace MSOPx.AddIn
         {
             try
             {
-                _settings.Sync = Read();
+                SyncSettings sync = Read();
+                if (sync.EarnedValue && ProjectAdapter.CalculatesCosts(_project))
+                {
+                    if (MessageBox.Show(this, Texts.Get("StopCalculatingQuestion"), "MSOPx", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        return;
+                    }
+
+                    ProjectAdapter.StopCalculatingCosts(_project);
+                }
+
+                _settings.Sync = sync;
                 _settings.Write(_project);
                 Log.Write("Settings: " + (_settings.Sync.IsDefault ? "default" : _settings.Sync.ToString()));
                 DialogResult = DialogResult.OK;
@@ -141,6 +155,7 @@ namespace MSOPx.AddIn
                     },
                 }));
 
+            _earnedValue.Text = Texts.Get("EarnedValueOption");
             _defaults.Text = Texts.Get("Defaults");
             _save.Text = Texts.Get("Save");
             _cancel.Text = Texts.Get("Cancel");
@@ -151,7 +166,9 @@ namespace MSOPx.AddIn
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             table.Controls.Add(_grid);
+            table.Controls.Add(_earnedValue);
             table.Controls.Add(_message);
             table.Controls.Add(buttons);
             Controls.Add(table);

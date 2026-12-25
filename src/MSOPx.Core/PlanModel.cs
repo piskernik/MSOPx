@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace MSOPx.Core
 {
@@ -17,6 +18,20 @@ namespace MSOPx.Core
 
         /// <summary>Working minutes per day as set in the plan options.</summary>
         public int MinutesPerDay { get; set; } = 480;
+
+        /// <summary>Null if the plan has none. Project uses the current date then.</summary>
+        public DateTime? StatusDate { get; set; }
+
+        /// <summary>False as long as Project calculates the actual costs itself.</summary>
+        public bool CanWriteCosts { get; set; }
+
+        /// <summary>Rates by resource. Only read for the earned value.</summary>
+        public Dictionary<Guid, List<PlanRate>> Rates { get; } = new Dictionary<Guid, List<PlanRate>>();
+
+        /// <summary>Zero if there is none.</summary>
+        internal decimal RateOf(Guid resource, int table, DateTime day) =>
+            Rates.TryGetValue(resource, out List<PlanRate>? rates)
+                ? rates.Where(r => r.Table == table && r.From <= day).OrderByDescending(r => r.From).FirstOrDefault()?.PerHour ?? 0 : 0;
     }
 
     public sealed class PlanTask
@@ -62,18 +77,25 @@ namespace MSOPx.Core
 
         /// <summary>Text29 by default.</summary>
         public string? StatusText { get; set; }
+
+        /// <summary>Null unless read for the earned value.</summary>
+        public PlanCosts? Costs { get; set; }
     }
 
     public sealed class PlanAssignment
     {
-        public PlanAssignment(Guid resourceGuid, double workMinutes)
+        public PlanAssignment(Guid resourceGuid, double workMinutes, int rateTable = 0)
         {
             ResourceGuid = resourceGuid;
             WorkMinutes = workMinutes;
+            RateTable = rateTable;
         }
 
         public Guid ResourceGuid { get; }
         public double WorkMinutes { get; }
+
+        /// <summary>See <see cref="PlanRate.Table"/>.</summary>
+        public int RateTable { get; }
     }
 
     public enum LinkType

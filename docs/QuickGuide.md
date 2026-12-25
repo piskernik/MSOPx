@@ -9,7 +9,7 @@ MSOPx keeps a Microsoft Project plan in step with a project in OpenProject. It w
 
 **The plan is maintained in Project.** Changes made in OpenProject get into the plan only if you select them. If the project already exists in OpenProject, you can import it once into an empty plan.
 
-MSOPx does not transfer costs, baselines or calendars.
+On request, MSOPx calculates the actual costs for an [earned value analysis](#earned-value-analysis) from the booked time. It sends no costs to OpenProject, and it does not transfer baselines or calendars.
 
 ## Requirements
 
@@ -135,6 +135,34 @@ OpenProject calculates progress from work or status, Project from duration. The 
 
 Spent time is stored as hours in the chosen number field. MSOPx names it **Spent time (OpenProject)** unless you already gave it a name. To show it, click **Add New Column** in the table and choose that name. For parents it includes the children. MSOPx does not change the actual work in Project. If you connected the plan with a version before 0.11, open **Connect** once and choose a number field. Your OpenProject account must be allowed to see spent time.
 
+## Earned value analysis
+
+MSOPx can bring actual costs and completion into the plan so that the earned value tables of Project work with them. This is off by default.
+
+**Set up once**
+
+1. In the **Resource Sheet** view, enter the **standard rate** of each resource.
+2. Under **Resources**, choose the user in OpenProject for each resource.
+3. Check that the tasks have work and resources, and set the **baseline** in Project. MSOPx never sets one itself.
+4. Under **Settings**, switch on **Earned value**. MSOPx asks whether it may switch off the Project option "Actual costs are always calculated by Project". This applies to the whole plan: you then also enter the actual costs of tasks without a work package yourself.
+
+**For each evaluation**
+
+1. Set the **status date** in Project (**Project** tab).
+2. Click **Get** and **Take over**. Do this after every new status date too, otherwise the values are wrong.
+3. Open the earned value table in Project.
+
+**How MSOPx calculates**
+
+- **Actual costs:** booked hours × standard rate of the person on the day of the booking, up to the status date. Without a status date, today counts. The previous actual costs of the task are replaced, by 0 for tasks without booked time.
+- **Earned value:** The progress from OpenProject goes to **Physical % Complete**, and the earned value method of the task is changed to it. It is always the current progress, even for an earlier status date.
+- **The actual costs stay as they are** if a person is not matched, a rate is missing, you cannot see the bookings, or the task has fixed costs, material or cost resources. The reason is shown under **Note**.
+- Time booked directly on a summary task is missing in the actual costs. MSOPx reports it.
+
+Rates are stored readable in the plan file. Be careful whom you give it to.
+
+If you switch earned value off again, the values and the Project option stay as they are.
+
 ## Settings
 
 Under **Settings** you choose for each field whether MSOPx compares it and who wins conflicts. The settings apply to this plan and are stored in it. Save the plan afterwards.
@@ -143,6 +171,7 @@ Under **Settings** you choose for each field whether MSOPx compares it and who w
 - **OpenProject wins:** If the value was changed there, it stays when you send, and **Send** shows a note. It gets into the plan only if you take it over with **Get**. MSOPx sends the other fields as usual.
 - **Relations need dates:** If you switch dates off, switch relations off too.
 - **Spent time** is switched off under **Connect** with the number field.
+- **Earned value** gets actual costs and the physical progress, see [Earned value analysis](#earned-value-analysis). Versions before 0.16 refuse a plan with this setting.
 
 Send and Get show what differs from the defaults. **Restore defaults** and **Save** reset everything.
 

@@ -29,6 +29,36 @@ namespace MSOPx.Core
 
         /// <summary>Equal to <see cref="OldSpentHours"/> if there is nothing to take over.</summary>
         public double? NewSpentHours { get; }
+
+        public decimal OldCost { get; internal set; }
+
+        /// <summary>The sum of <see cref="NewCosts"/>.</summary>
+        public decimal? NewCost => NewCosts?.Sum(c => c.Cost);
+
+        /// <summary>All actual costs of the task up to the status date. Null if they stay as they are.</summary>
+        public IReadOnlyList<DayCost>? NewCosts { get; internal set; }
+
+        /// <summary>Null if the earned value does not follow it yet.</summary>
+        public int? OldPhysicalPercent { get; internal set; }
+
+        /// <summary>
+        /// To write even if it is equal to the old value: Project spreads it up to the status date at the time of writing.
+        /// Null if it stays as it is.
+        /// </summary>
+        public int? NewPhysicalPercent { get; internal set; }
+
+        /// <summary>Why booked time is missing in the actual costs.</summary>
+        public CostObstacle? Obstacle { get; internal set; }
+
+        public double ObstacleHours { get; internal set; }
+
+        /// <summary>The same value is written once more, because it counts wrongly at the current status date.</summary>
+        public bool RepeatsEarnedValue => (NewPhysicalPercent != null && NewPhysicalPercent == OldPhysicalPercent)
+            || (NewCosts != null && NewCost == OldCost);
+
+        /// <summary>False if the item only reports an obstacle.</summary>
+        public bool HasChanges => NewPercent != OldPercent || (NewStatus ?? "") != (OldStatus ?? "") || NewSpentHours != OldSpentHours
+            || NewCosts != null || NewPhysicalPercent != null;
     }
 
     /// <summary>
@@ -44,11 +74,16 @@ namespace MSOPx.Core
             return plan.Tasks.Any(t => SyncDiff.IsSynced(t) && linker.Linked.ContainsKey(t.Guid));
         }
 
-        public static IReadOnlyList<PullItem> Compute(PlanSnapshot plan, RemoteSnapshot remote, SyncSettings? settings = null)
+        /// <param name="options">Only needed for the earned value.</param>
+        /// <param name="today">The day up to which time counts if the plan has no status date.</param>
+        public static IReadOnlyList<PullItem> Compute(PlanSnapshot plan, RemoteSnapshot remote, SyncSettings? settings = null,
+            SyncOptions? options = null, DateTime? today = null)
         {
             settings = settings ?? new SyncSettings();
             var linker = new TaskLinker(plan, remote);
             var items = new List<PullItem>();
+            ActualCosts? costs = settings.EarnedValue && options != null && remote.TimeEntries != null
+                ? new ActualCosts(plan, remote, options, today ?? DateTime.Today) : null;
             foreach (PlanTask task in plan.Tasks)
             {
                 if (!SyncDiff.IsSynced(task) || !linker.Linked.TryGetValue(task.Guid, out RemoteWorkPackage? wp))
@@ -64,13 +99,47 @@ namespace MSOPx.Core
                 double? spent = task.SpentHours is double old && wp.SpentHours is decimal booked
                     && RemoteWorkPackage.RoundHours(old) != booked ? (double)booked : task.SpentHours;
                 string? status = settings.IsSynced(PlanField.Status) ? wp.StatusName : task.StatusText;
-                if (percent != task.PercentComplete || spent != task.SpentHours || (status ?? "") != (task.StatusText ?? ""))
+                var item = new PullItem(task, percent, status, spent);
+                if (costs != null && task.Costs != null)
                 {
-                    items.Add(new PullItem(task, percent, status, spent));
+                    AddEarnedValue(item, task, task.Costs, wp, costs);
+                }
+
+                if (item.HasChanges || item.Obstacle != null)
+                {
+                    items.Add(item);
                 }
             }
 
             return items;
+        }
+
+        private static void AddEarnedValue(PullItem item, PlanTask task, PlanCosts now, RemoteWorkPackage wp, ActualCosts costs)
+        {
+            // Project rounds currency.
+            const decimal Tolerance = 0.02m;
+            item.OldCost = now.Actual;
+            item.OldPhysicalPercent = now.UsesPhysicalPercent ? now.PhysicalPercent : (int?)null;
+            IReadOnlyList<DayCost>? days = costs.For(task, wp, out CostObstacle? obstacle, out double hours);
+            item.Obstacle = obstacle;
+            item.ObstacleHours = obstacle == null ? 0 : hours;
+            if (days != null)
+            {
+                // Without an assignment Project spreads the costs over the planned time, so only the sum can be compared.
+                decimal sum = days.Sum(d => d.Cost);
+                if (Math.Abs(now.Actual - sum) > Tolerance
+                    || (task.Assignments.Count > 0 && Math.Abs(now.Performed - sum) > Tolerance))
+                {
+                    item.NewCosts = days;
+                }
+            }
+
+            // Summaries add up their children.
+            if (!task.IsSummary && wp.PercentageDone is int percent && (!now.UsesPhysicalPercent || now.PhysicalPercent != percent
+                || Math.Abs(now.Earned - now.Baseline * percent / 100) > Tolerance))
+            {
+                item.NewPhysicalPercent = percent;
+            }
         }
 
         /// <summary>

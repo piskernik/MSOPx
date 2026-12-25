@@ -141,6 +141,23 @@ namespace MSOPx.OpenProject
             return snapshot;
         }
 
+        public async Task<IReadOnlyList<TimeEntry>> GetTimeEntriesAsync(ProjectRef project,
+            CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null)
+        {
+            string filters = Encode(new JArray(Filter("project_id", "=", new[] { Number(project.Id) })));
+            string sort = Encode(new JArray { new JArray("id", "asc") });
+            List<JObject> found = await _api.GetAllAsync($"/time_entries?pageSize={PageSize}&sortBy={sort}&filters={filters}",
+                cancellation, progress).ConfigureAwait(false);
+
+            // The filter for running entries did not work in 17.1.0. Time can also be booked on meetings.
+            return found.Where(e => !e.Bool("ongoing") && IsOnWorkPackage(e)).Select(e => new TimeEntry(
+                e.LinkId("entity") ?? e.RequiredLinkId("workPackage"), e.RequiredLinkId("user"),
+                e.Date("spentOn") ?? throw ApiConnection.Unexpected("A time entry has no date."), e.ExactHours("hours") ?? 0)).ToList();
+        }
+
+        private static bool IsOnWorkPackage(JObject entry) =>
+            (entry.Href("entity") ?? entry.Href("workPackage"))?.Contains("/work_packages/") == true;
+
         public async Task<RemoteWorkPackage> GetWorkPackageAsync(ProjectRef project, int id,
             CancellationToken cancellation = default) =>
             ReadWorkPackage(await _api.GetAsync($"/work_packages/{id}", cancellation).ConfigureAwait(false), project);

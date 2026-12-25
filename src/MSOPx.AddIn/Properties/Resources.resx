@@ -902,4 +902,80 @@ No: the tasks count as new, "Send" would create new work packages. Choose this i
   <data name="ImportLinksRefused_One" xml:space="preserve">
     <value>Project refused 1 relation.</value>
   </data>
+  <data name="Setting_EarnedValue" xml:space="preserve">
+    <value>Earned value</value>
+  </data>
+  <data name="EarnedValueOption" xml:space="preserve">
+    <value>Earned value: get actual costs from booked time and the physical progress</value>
+  </data>
+  <data name="StopCalculatingQuestion" xml:space="preserve">
+    <value>Project calculates the actual costs of this plan from the progress. The option “Actual costs are always calculated by Project” has to be off, so that MSOPx can enter them from the booked time.
+
+This applies to the whole plan: you then also enter the actual costs of tasks without a work package yourself. Existing actual costs are kept.
+
+Switch the option off?</value>
+  </data>
+  <data name="LoadingTime" xml:space="preserve">
+    <value>{0} of {1} time entries loaded</value>
+  </data>
+  <data name="ActualCost" xml:space="preserve">
+    <value>Actual cost: {0:N2} {1}</value>
+  </data>
+  <data name="PhysicalProgress" xml:space="preserve">
+    <value>Physically complete: {0} %</value>
+  </data>
+  <data name="EarnedValueAgain" xml:space="preserve">
+    <value>Is entered again to match the status date.</value>
+  </data>
+  <data name="CostsWouldMoveDates" xml:space="preserve">
+    <value>Would change dates or duration.</value>
+  </data>
+  <data name="Cost_Summary" xml:space="preserve">
+    <value>{0:0.##} h are booked on the summary task itself and are missing in the actual costs.</value>
+  </data>
+  <data name="Cost_EntriesMissing" xml:space="preserve">
+    <value>{0:0.##} h are booked, but you cannot see the entries. The actual costs stay as they are.</value>
+  </data>
+  <data name="Cost_OtherCosts" xml:space="preserve">
+    <value>The task has fixed costs, material or cost resources. Enter the actual costs yourself ({0:0.##} h booked).</value>
+  </data>
+  <data name="Cost_PersonNotMapped" xml:space="preserve">
+    <value>{0:0.##} h by people without a resource under “Resources”. The actual costs stay as they are.</value>
+  </data>
+  <data name="Cost_PersonAmbiguous" xml:space="preserve">
+    <value>{0:0.##} h by a person with several resources and different rates. The actual costs stay as they are.</value>
+  </data>
+  <data name="Cost_RateMissing" xml:space="preserve">
+    <value>{0:0.##} h without a standard rate of the resource. The actual costs stay as they are.</value>
+  </data>
+  <data name="Earned_CostsCalculated" xml:space="preserve">
+    <value>Earned value: Project calculates the actual costs itself again. Save the settings again to change that.</value>
+  </data>
+  <data name="Earned_TimeNotVisible" xml:space="preserve">
+    <value>Earned value: you cannot see the booked time ({0} tasks).</value>
+  </data>
+  <data name="Earned_NoBaseline" xml:space="preserve">
+    <value>Earned value: {0} tasks without a baseline. Project calculates no value for them.</value>
+  </data>
+  <data name="Earned_NoBaseline_One" xml:space="preserve">
+    <value>Earned value: 1 task without a baseline. Project calculates no value for it.</value>
+  </data>
+  <data name="Earned_NoBaselineCost" xml:space="preserve">
+    <value>Earned value: {0} tasks without costs in the baseline. Work or rate was missing when it was saved.</value>
+  </data>
+  <data name="Earned_NoBaselineCost_One" xml:space="preserve">
+    <value>Earned value: 1 task without costs in the baseline. Work or rate was missing when it was saved.</value>
+  </data>
+  <data name="Earned_RateMissing" xml:space="preserve">
+    <value>Earned value: {0} mapped resources without a standard rate.</value>
+  </data>
+  <data name="Earned_RateMissing_One" xml:space="preserve">
+    <value>Earned value: 1 mapped resource without a standard rate.</value>
+  </data>
+  <data name="Earned_NoStatusDate" xml:space="preserve">
+    <value>Earned value: no status date is set, today is used.</value>
+  </data>
+  <data name="Earned_StatusDatePast" xml:space="preserve">
+    <value>Earned value: the status date is in the past. The progress is the current one nevertheless.</value>
+  </data>
 </root>

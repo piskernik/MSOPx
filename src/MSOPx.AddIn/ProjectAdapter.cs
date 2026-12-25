@@ -85,6 +85,62 @@ namespace MSOPx.AddIn
 
         public MSProject.Project Project => _project;
 
+        /// <summary>Also reads what the earned value needs. Takes longer, so only on demand.</summary>
+        public bool ReadsCosts { get; set; }
+
+        public string CurrencySymbol => _project.CurrencySymbol;
+
+        public static bool CalculatesCosts(MSProject.Project project) => Convert.ToBoolean((object)project.AutoCalcCosts);
+
+        /// <summary>
+        /// Allows to write actual costs. Project sets those of finished tasks to zero then, so they are put back.
+        /// </summary>
+        public static void StopCalculatingCosts(MSProject.Project project)
+        {
+            MSProject.Application application = project.Application;
+            bool completed = false;
+            application.OpenUndoTransaction(Texts.Get("Setting_EarnedValue"));
+            try
+            {
+                var costs = new List<(MSProject.Task Task, double Sum, List<(MSProject.Assignment Assignment, double Cost)> Parts)>();
+                foreach (MSProject.Task task in project.Tasks)
+                {
+                    if (task != null && !IsExternal(task) && !Convert.ToBoolean(task.Summary) && ToDouble((object)task.ActualCost) != 0)
+                    {
+                        costs.Add((task, ToDouble((object)task.ActualCost), task.Assignments.Cast<MSProject.Assignment>()
+                            .Select(a => (a, ToDouble((object)a.ActualCost))).ToList()));
+                    }
+                }
+
+                project.AutoCalcCosts = false;
+                foreach ((MSProject.Task task, double sum, List<(MSProject.Assignment Assignment, double Cost)> parts) in costs)
+                {
+                    foreach ((MSProject.Assignment assignment, double cost) in parts)
+                    {
+                        if (Math.Abs(ToDouble((object)assignment.ActualCost) - cost) > 0.005)
+                        {
+                            assignment.ActualCost = cost;
+                        }
+                    }
+
+                    if (Math.Abs(ToDouble((object)task.ActualCost) - sum) > 0.005)
+                    {
+                        task.ActualCost = sum;
+                    }
+                }
+
+                completed = true;
+            }
+            finally
+            {
+                application.CloseUndoTransaction();
+                if (!completed)
+                {
+                    application.EditUndo();
+                }
+            }
+        }
+
         public PlanSnapshot Read()
         {
             var plan = new PlanSnapshot { MinutesPerDay = (int)Math.Round(_project.HoursPerDay * 60), Ledger = _ledger };
@@ -92,6 +148,14 @@ namespace MSOPx.AddIn
             foreach (KeyValuePair<Guid, string> resource in ReadResources(_project))
             {
                 plan.Resources[resource.Key] = resource.Value;
+            }
+
+            if (ReadsCosts)
+            {
+                // Without a date Project returns a text.
+                plan.StatusDate = (object)_project.StatusDate as DateTime?;
+                plan.CanWriteCosts = !CalculatesCosts(_project);
+                ReadRates(plan);
             }
 
             foreach (MSProject.Task task in Tasks())
@@ -135,8 +199,14 @@ namespace MSOPx.AddIn
                     if (assignment.ResourceType == MSProject.PjResourceTypes.pjResourceTypeWork
                         && Guid.TryParse(assignment.ResourceGuid, out Guid resource) && resource != Guid.Empty)
                     {
-                        planTask.Assignments.Add(new PlanAssignment(resource, ToDouble(assignment.Work)));
+                        planTask.Assignments.Add(new PlanAssignment(resource, ToDouble(assignment.Work),
+                            ReadsCosts ? Convert.ToInt32((object)assignment.CostRateTable, CultureInfo.InvariantCulture) : 0));
                     }
+                }
+
+                if (ReadsCosts)
+                {
+                    planTask.Costs = ReadCosts(task);
                 }
 
                 foreach (MSProject.TaskDependency dependency in task.TaskDependencies)
@@ -151,6 +221,49 @@ namespace MSOPx.AddIn
 
             _numbersOfTasks.Restore(plan);
             return plan;
+        }
+
+        private void ReadRates(PlanSnapshot plan)
+        {
+            foreach (MSProject.Resource resource in _project.Resources)
+            {
+                if (resource == null || resource.Type != MSProject.PjResourceTypes.pjResourceTypeWork)
+                {
+                    continue;
+                }
+
+                var rates = new List<PlanRate>();
+                for (int table = 1; table <= 5; table++)
+                {
+                    foreach (MSProject.PayRate rate in resource.CostRateTables[table].PayRates)
+                    {
+                        object from = rate.EffectiveDate, text = rate.StandardRate;
+                        if (PlanRate.Parse(text as string, _project.CurrencySymbol, CultureInfo.CurrentCulture) is decimal perHour)
+                        {
+                            rates.Add(new PlanRate(table - 1, from as DateTime? ?? DateTime.MinValue, perHour));
+                        }
+                    }
+                }
+
+                plan.Rates[Guid.Parse(resource.Guid)] = rates;
+            }
+        }
+
+        private static PlanCosts ReadCosts(MSProject.Task task)
+        {
+            decimal Money(object value) => Math.Round((decimal)ToDouble(value), 4);
+            return new PlanCosts
+            {
+                Actual = Money(task.ActualCost),
+                Performed = Money(task.ACWP),
+                HasBaseline = (object)task.BaselineStart is DateTime,
+                Baseline = Money(task.BaselineCost),
+                Earned = Money(task.BCWP),
+                PhysicalPercent = (int)ToDouble(task.PhysicalPercentComplete),
+                UsesPhysicalPercent = task.EarnedValueMethod == MSProject.PjEarnedValueMethod.pjPhysicalPercentComplete,
+                HasOtherCosts = ToDouble(task.FixedCost) != 0 || task.Assignments.Cast<MSProject.Assignment>()
+                    .Any(a => a.ResourceType != MSProject.PjResourceTypes.pjResourceTypeWork),
+            };
         }
 
         /// <summary>The work package of the first selected task, null if there is none.</summary>
@@ -255,7 +368,7 @@ namespace MSOPx.AddIn
             application.OpenUndoTransaction(undoLabel);
             try
             {
-                if (changes.Count > 0 || rows.Count > 0)
+                if (changes.Count > 0 || rows.Count > 0 || items.Any(i => i.NewCosts != null || i.NewPhysicalPercent != null))
                 {
                     application.ScreenUpdating = false;
                     application.Calculation = MSProject.PjCalculation.pjManual;
@@ -301,6 +414,12 @@ namespace MSOPx.AddIn
                 if (result.Rejected.Count == 0)
                 {
                     changed |= Write(items.Where(i => i.NewPercent >= i.OldPercent).ToList(), result);
+                }
+
+                if (result.Rejected.Count == 0)
+                {
+                    // Last, because a person that goes takes the costs along.
+                    changed |= WriteEarnedValue(items.Where(i => i.NewCosts != null || i.NewPhysicalPercent != null).ToList(), result);
                 }
 
                 if (result.Rejected.Count == 0)
@@ -373,6 +492,67 @@ namespace MSOPx.AddIn
             return true;
         }
 
+        /// <summary>
+        /// Actual costs and physical progress. Day by day, because Project would spread a sum over the planned time, and
+        /// costs of a task planned after the status date would not count.
+        /// </summary>
+        private bool WriteEarnedValue(IReadOnlyList<PullItem> items, PullResult result)
+        {
+            if (items.Count == 0)
+            {
+                return false;
+            }
+
+            Dictionary<Guid, string> before = ReadDates(withDurations: true);
+            foreach (PullItem item in items)
+            {
+                MSProject.Task task = TaskOf(item.TaskGuid);
+                if (item.NewPhysicalPercent is int percent)
+                {
+                    // Project spreads the value up to the current status date, but only if it changes.
+                    task.EarnedValueMethod = MSProject.PjEarnedValueMethod.pjPhysicalPercentComplete;
+                    task.PhysicalPercentComplete = 0;
+                    if (percent > 0)
+                    {
+                        task.PhysicalPercentComplete = percent;
+                    }
+                }
+
+                if (item.NewCosts != null)
+                {
+                    WriteCosts(task, item.NewCosts);
+                }
+            }
+
+            RecalculateIfManual();
+            ISet<Guid> moved = Moved(before, ReadDates(withDurations: true));
+            result.Reject(items.Where(i => moved.Contains(i.TaskGuid)), "CostsWouldMoveDates");
+            return true;
+        }
+
+        private static void WriteCosts(MSProject.Task task, IReadOnlyList<DayCost> costs)
+        {
+            List<MSProject.Assignment> assignments = task.Assignments.Cast<MSProject.Assignment>()
+                .Where(a => a.ResourceType == MSProject.PjResourceTypes.pjResourceTypeWork).ToList();
+            if (assignments.Count == 0)
+            {
+                task.ActualCost = (double)costs.Sum(c => c.Cost);
+                return;
+            }
+
+            task.ActualCost = 0;
+
+            // Costs of somebody who is not assigned go to the first one. Writing a day replaces its value.
+            int IndexOf(Guid resource) => Math.Max(0, assignments.FindIndex(a =>
+                Guid.TryParse(a.ResourceGuid, out Guid guid) && guid == resource));
+            foreach (var part in costs.GroupBy(c => (c.Day, Index: IndexOf(c.Resource))))
+            {
+                MSProject.TimeScaleValues values = assignments[part.Key.Index].TimeScaleData(part.Key.Day, part.Key.Day,
+                    MSProject.PjAssignmentTimescaledData.pjAssignmentTimescaledActualCost, MSProject.PjTimescaleUnit.pjTimescaleDays, 1);
+                values[1].Value = (double)part.Sum(c => c.Cost);
+            }
+        }
+
         /// <summary>Name, effort and person.</summary>
         private void Write(IReadOnlyList<PullChange> changes, PullResult result)
         {
@@ -392,9 +572,14 @@ namespace MSOPx.AddIn
                         _writer.SetEffort(task, change.NewHours);
                         break;
                     case PlanField.Assignee:
+                        double cost = ToDouble((object)task.ActualCost);
                         if (!_writer.SetPerson(task, change.NewResource))
                         {
                             result.Reject(new[] { change }, "WouldLoseActualWork");
+                        }
+                        else if (ReadsCosts && !CalculatesCosts(_project) && Math.Abs(ToDouble((object)task.ActualCost) - cost) > 0.005)
+                        {
+                            task.ActualCost = cost;
                         }
 
                         break;

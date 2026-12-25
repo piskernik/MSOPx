@@ -33,6 +33,10 @@ namespace MSOPx.OpenProject
         Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
             CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null);
 
+        /// <summary>All time booked in the project, as far as the user may see it. Running entries are left out.</summary>
+        Task<IReadOnlyList<TimeEntry>> GetTimeEntriesAsync(ProjectRef project, CancellationToken cancellation = default,
+            IProgress<LoadProgress>? progress = null);
+
         Task<RemoteWorkPackage> GetWorkPackageAsync(ProjectRef project, int id, CancellationToken cancellation = default);
 
         /// <summary>Call before every create so that an interrupted run leaves no duplicates.</summary>

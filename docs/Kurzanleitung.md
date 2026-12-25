@@ -9,7 +9,7 @@ MSOPx gleicht einen Plan aus Microsoft Project mit einem Projekt in OpenProject 
 
 **Der Plan wird in Project geführt.** Was in OpenProject geändert wurde, kommt nur in den Plan, wenn du es auswählst. Gibt es das Projekt schon in OpenProject, kannst du es einmal in einen leeren Plan importieren.
 
-Kosten, Basispläne und Kalender überträgt MSOPx nicht.
+Auf Wunsch berechnet MSOPx aus gebuchten Zeiten die Ist-Kosten für eine [Earned-Value-Analyse](#earned-value-analyse). Nach OpenProject überträgt es keine Kosten. Basispläne und Kalender überträgt es nicht.
 
 ## Voraussetzungen
 
@@ -135,6 +135,34 @@ OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der D
 
 Gebuchte Zeiten stehen als Stunden im gewählten Zahlenfeld. MSOPx nennt es **Gebuchte Zeit (OpenProject)**, außer du hast ihm schon einen eigenen Namen gegeben. Zum Anzeigen klicke in der Tabelle auf **Neue Spalte hinzufügen** und wähle diesen Namen. Bei übergeordneten Arbeitspaketen sind die untergeordneten eingerechnet. Die Ist-Arbeit in Project ändert MSOPx nicht. Hast du den Plan mit einer Version vor 0.11 verbunden, öffne einmal **Verbinden** und wähle ein Zahlenfeld. Dein OpenProject-Konto muss die Zeiten sehen dürfen.
 
+## Earned-Value-Analyse
+
+MSOPx kann Ist-Kosten und Fertigstellungsgrad so in den Plan holen, dass die Earned-Value-Tabellen von Project damit rechnen. Vorgabe ist aus.
+
+**Einmal einrichten**
+
+1. Trage in der Ansicht **Ressource: Tabelle** bei jeder Ressource den **Standardsatz** ein.
+2. Ordne unter **Ressourcen** jeder Ressource den Benutzer in OpenProject zu.
+3. Prüfe, ob die Vorgänge Arbeit und Ressourcen haben, und speichere in Project den **Basisplan**. MSOPx legt nie selbst einen an.
+4. Schalte unter **Einstellungen** **Earned Value** ein. MSOPx fragt, ob es die Project-Option „Ist-Kosten werden immer von Project berechnet“ ausschalten darf. Das gilt für den ganzen Plan: Auch bei Vorgängen ohne Arbeitspaket trägst du Ist-Kosten dann selbst ein.
+
+**Bei jeder Auswertung**
+
+1. Setze in Project das **Statusdatum** (Registerkarte **Projekt**).
+2. Klicke auf **Holen** und **Übernehmen**. Auch nach jedem neuen Statusdatum, sonst stimmen die Werte nicht.
+3. Öffne die Earned-Value-Tabelle in Project.
+
+**So rechnet MSOPx**
+
+- **Ist-Kosten:** gebuchte Stunden × Standardsatz der Person am Tag der Buchung, bis zum Statusdatum. Ohne Statusdatum gilt heute. Bisherige Ist-Kosten des Vorgangs werden ersetzt, bei Vorgängen ohne Buchungen durch 0.
+- **Fertigstellungswert:** Der Fortschritt aus OpenProject kommt in **Physisch % abgeschlossen**, die Earned-Value-Methode des Vorgangs wird darauf umgestellt. Es ist immer der heutige Fortschritt, auch bei einem früheren Statusdatum.
+- **Unverändert bleiben die Ist-Kosten,** wenn eine Person nicht zugeordnet ist, ein Satz fehlt, Buchungen für dich nicht sichtbar sind oder der Vorgang feste Kosten, Material- oder Kostenressourcen hat. Der Grund steht unter **Hinweis**.
+- Zeiten, die direkt auf einen Sammelvorgang gebucht sind, fehlen in den Ist-Kosten. MSOPx meldet sie.
+
+Stundensätze stehen lesbar in der Plandatei. Achte darauf, wem du sie gibst.
+
+Schaltest du Earned Value wieder aus, bleiben Werte und Project-Option, wie sie sind.
+
 ## Einstellungen
 
 Unter **Einstellungen** legst du für jedes Feld fest, ob MSOPx es abgleicht und wer bei Konflikten gewinnt. Die Einstellungen gelten für diesen Plan und werden mit ihm gespeichert. Speichere den Plan danach.
@@ -143,6 +171,7 @@ Unter **Einstellungen** legst du für jedes Feld fest, ob MSOPx es abgleicht und
 - **OpenProject gewinnt:** Wurde der Wert dort geändert, bleibt er beim Senden stehen, unter **Senden** steht ein Hinweis. In den Plan kommt er nur, wenn du ihn mit **Holen** übernimmst. Die übrigen Felder sendet MSOPx wie gewohnt.
 - **Beziehungen brauchen Termine:** Schaltest du Termine aus, schalte auch Beziehungen aus.
 - **Gebuchte Zeiten** schaltest du unter **Verbinden** mit dem Zahlenfeld ab.
+- **Earned Value** holt Ist-Kosten und physischen Fortschritt, siehe [Earned-Value-Analyse](#earned-value-analyse). Versionen vor 0.16 lehnen einen Plan mit dieser Einstellung ab.
 
 Senden und Holen zeigen an, was von den Vorgaben abweicht. **Vorgaben wiederherstellen** und **Speichern** setzt alles zurück.
 

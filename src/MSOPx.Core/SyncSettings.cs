@@ -35,7 +35,13 @@ namespace MSOPx.Core
         /// <summary>Fields that keep the value of OpenProject if they were changed there. The plan stays as it is.</summary>
         public HashSet<PlanField> OpenProjectWins { get; } = new HashSet<PlanField>();
 
-        public bool IsDefault => Off.Count == 0 && OpenProjectWins.Count == 0;
+        /// <summary>
+        /// Takes over actual costs and the progress for the earned value. Off by default, and stored only if it is on:
+        /// older versions refuse such a plan, all others stay readable for them.
+        /// </summary>
+        public bool EarnedValue { get; set; }
+
+        public bool IsDefault => Off.Count == 0 && OpenProjectWins.Count == 0 && !EarnedValue;
 
         /// <summary>
         /// Relations move their successors in OpenProject. Without dates nothing would put them back, so
@@ -52,7 +58,7 @@ namespace MSOPx.Core
 
         /// <summary>Empty for the defaults.</summary>
         public override string ToString() =>
-            IsDefault ? "" : $"{Version};Off={Names(Off)};OpenProject={Names(OpenProjectWins)}";
+            IsDefault ? "" : $"{Version};Off={Names(Off)};OpenProject={Names(OpenProjectWins)}{(EarnedValue ? ";" + nameof(EarnedValue) : "")}";
 
         /// <summary>
         /// False for anything unknown, for example settings of a newer version. Ignoring them could overwrite
@@ -67,7 +73,8 @@ namespace MSOPx.Core
             }
 
             string[] parts = text!.Split(';');
-            return parts.Length == 3 && parts[0] == Version && Read(parts[1], "Off=", settings.Off)
+            settings.EarnedValue = parts.Length == 4 && parts[3] == nameof(EarnedValue);
+            return parts.Length == (settings.EarnedValue ? 4 : 3) && parts[0] == Version && Read(parts[1], "Off=", settings.Off)
                 && Read(parts[2], "OpenProject=", settings.OpenProjectWins);
         }
 

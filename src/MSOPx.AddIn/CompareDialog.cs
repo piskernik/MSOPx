@@ -90,6 +90,9 @@ namespace MSOPx.AddIn
         /// <summary>True while the program fills the table, false while the user edits it.</summary>
         protected bool IsFilling => _filling;
 
+        /// <summary>Whether to load the booked time entry by entry.</summary>
+        protected virtual bool NeedsTimeEntries => false;
+
         /// <summary>Forgets the last comparison.</summary>
         protected abstract void ClearChanges();
 
@@ -356,6 +359,22 @@ namespace MSOPx.AddIn
                     || error.Kind == OpenProjectErrorKind.NotFound)
                 {
                     // Everything else can still be compared. The rows concerned get a warning.
+                }
+            }
+
+            if (NeedsTimeEntries)
+            {
+                try
+                {
+                    _remote.TimeEntries = (await _client.GetTimeEntriesAsync(_project, cancellation,
+                        new Progress<LoadProgress>(p => ShowProgress("LoadingTime", p.Done, p.Total, cancellation)))).ToList();
+                    Log.Write($"Time entries: {_remote.TimeEntries.Count}");
+                }
+                catch (OpenProjectException error) when (error.Kind == OpenProjectErrorKind.Permission
+                    || error.Kind == OpenProjectErrorKind.NotFound)
+                {
+                    // Work packages with booked time are reported then.
+                    _remote.TimeEntries = new List<TimeEntry>();
                 }
             }
 

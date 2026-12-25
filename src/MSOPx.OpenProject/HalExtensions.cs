@@ -35,12 +35,16 @@ namespace MSOPx.OpenProject
         }
 
         /// <summary>An ISO 8601 duration such as P1DT8H, in hours as OpenProject shows them.</summary>
-        public static decimal? Hours(this JObject json, string name)
+        public static decimal? Hours(this JObject json, string name) =>
+            json.ExactHours(name) is double hours ? RemoteWorkPackage.RoundHours(hours) : (decimal?)null;
+
+        /// <summary>The same without rounding.</summary>
+        public static double? ExactHours(this JObject json, string name)
         {
             string? text = json.Text(name);
             try
             {
-                return text == null ? (decimal?)null : RemoteWorkPackage.RoundHours(XmlConvert.ToTimeSpan(text).TotalHours);
+                return text == null ? (double?)null : XmlConvert.ToTimeSpan(text).TotalHours;
             }
             catch (Exception e) when (e is FormatException || e is OverflowException)
             {

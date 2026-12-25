@@ -902,4 +902,80 @@ Nein: Die Vorgänge gelten als neu, „Senden“ würde neue Arbeitspakete anleg
   <data name="ImportLinksRefused_One" xml:space="preserve">
     <value>1 Beziehung hat Project abgelehnt.</value>
   </data>
+  <data name="Setting_EarnedValue" xml:space="preserve">
+    <value>Earned Value</value>
+  </data>
+  <data name="EarnedValueOption" xml:space="preserve">
+    <value>Earned Value: Ist-Kosten aus gebuchten Zeiten und physischen Fortschritt holen</value>
+  </data>
+  <data name="StopCalculatingQuestion" xml:space="preserve">
+    <value>Project berechnet die Ist-Kosten in diesem Plan selbst aus dem Fortschritt. Damit MSOPx sie aus den gebuchten Zeiten eintragen kann, muss die Option „Ist-Kosten werden immer von Project berechnet“ aus sein.
+
+Das gilt für den ganzen Plan: Auch bei Vorgängen ohne Arbeitspaket trägst du die Ist-Kosten dann selbst ein. Vorhandene Ist-Kosten bleiben.
+
+Option ausschalten?</value>
+  </data>
+  <data name="LoadingTime" xml:space="preserve">
+    <value>{0} von {1} Zeitbuchungen geladen</value>
+  </data>
+  <data name="ActualCost" xml:space="preserve">
+    <value>Ist-Kosten: {0:N2} {1}</value>
+  </data>
+  <data name="PhysicalProgress" xml:space="preserve">
+    <value>Physisch abgeschlossen: {0} %</value>
+  </data>
+  <data name="EarnedValueAgain" xml:space="preserve">
+    <value>Wird passend zum Statusdatum neu eingetragen.</value>
+  </data>
+  <data name="CostsWouldMoveDates" xml:space="preserve">
+    <value>Würde Termine oder Dauer ändern.</value>
+  </data>
+  <data name="Cost_Summary" xml:space="preserve">
+    <value>{0:0.##} h sind direkt auf den Sammelvorgang gebucht und fehlen in den Ist-Kosten.</value>
+  </data>
+  <data name="Cost_EntriesMissing" xml:space="preserve">
+    <value>{0:0.##} h sind gebucht, aber für dich nicht einzeln sichtbar. Ist-Kosten bleiben unverändert.</value>
+  </data>
+  <data name="Cost_OtherCosts" xml:space="preserve">
+    <value>Der Vorgang hat feste Kosten, Material- oder Kostenressourcen. Trage die Ist-Kosten selbst ein ({0:0.##} h gebucht).</value>
+  </data>
+  <data name="Cost_PersonNotMapped" xml:space="preserve">
+    <value>{0:0.##} h von Personen, die unter „Ressourcen“ nicht zugeordnet sind. Ist-Kosten bleiben unverändert.</value>
+  </data>
+  <data name="Cost_PersonAmbiguous" xml:space="preserve">
+    <value>{0:0.##} h von einer Person mit mehreren Ressourcen und verschiedenen Sätzen. Ist-Kosten bleiben unverändert.</value>
+  </data>
+  <data name="Cost_RateMissing" xml:space="preserve">
+    <value>{0:0.##} h ohne Standardsatz der Ressource. Ist-Kosten bleiben unverändert.</value>
+  </data>
+  <data name="Earned_CostsCalculated" xml:space="preserve">
+    <value>Earned Value: Project berechnet die Ist-Kosten wieder selbst. Speichere die Einstellungen erneut, um das zu ändern.</value>
+  </data>
+  <data name="Earned_TimeNotVisible" xml:space="preserve">
+    <value>Earned Value: Gebuchte Zeiten sind für dich nicht sichtbar ({0} Vorgänge).</value>
+  </data>
+  <data name="Earned_NoBaseline" xml:space="preserve">
+    <value>Earned Value: {0} Vorgänge ohne Basisplan. Project berechnet für sie keinen Wert.</value>
+  </data>
+  <data name="Earned_NoBaseline_One" xml:space="preserve">
+    <value>Earned Value: 1 Vorgang ohne Basisplan. Project berechnet für ihn keinen Wert.</value>
+  </data>
+  <data name="Earned_NoBaselineCost" xml:space="preserve">
+    <value>Earned Value: {0} Vorgänge ohne Kosten im Basisplan. Arbeit oder Stundensatz fehlten beim Speichern.</value>
+  </data>
+  <data name="Earned_NoBaselineCost_One" xml:space="preserve">
+    <value>Earned Value: 1 Vorgang ohne Kosten im Basisplan. Arbeit oder Stundensatz fehlten beim Speichern.</value>
+  </data>
+  <data name="Earned_RateMissing" xml:space="preserve">
+    <value>Earned Value: {0} zugeordnete Ressourcen ohne Standardsatz.</value>
+  </data>
+  <data name="Earned_RateMissing_One" xml:space="preserve">
+    <value>Earned Value: 1 zugeordnete Ressource ohne Standardsatz.</value>
+  </data>
+  <data name="Earned_NoStatusDate" xml:space="preserve">
+    <value>Earned Value: kein Statusdatum gesetzt, es gilt heute.</value>
+  </data>
+  <data name="Earned_StatusDatePast" xml:space="preserve">
+    <value>Earned Value: Das Statusdatum liegt in der Vergangenheit. Der Fortschritt ist trotzdem der heutige.</value>
+  </data>
 </root>

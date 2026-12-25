@@ -5,13 +5,14 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 - **Send** tasks, outline, dates, milestones, relations, work and assignees to OpenProject
 - **Get** status, progress and spent time back into the plan, and take over names, dates, work and assignees changed in OpenProject
 - **Import** an existing OpenProject project once into an empty plan
+- **Earned value** (optional): actual costs from booked time, for the earned value tables of Project
 - **Settings** per plan: which fields are compared and who wins conflicts
 - Every change is shown before anything is written
 - **Open in OpenProject** jumps from a task to its work package
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.15.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.16.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
 
@@ -42,6 +43,8 @@ The GUID of the task is also written to the custom field "MSP GUID", which ident
 | Status | Text field, `Text29` by default | For display only |
 | % Complete | % Complete | Not for summary tasks. Sent to OpenProject only once, as a starting value together with work, if OpenProject has no progress yet |
 | Spent time | Number field, `Number20` by default | In hours, for parents including the children. Actual work in Project stays unchanged |
+| Time entries × standard rate | Actual cost | Only with **Earned value** switched on. Per person and day, up to the status date. Not for summary tasks |
+| % Complete | Physical % Complete | Only with **Earned value** switched on |
 
 If taking over progress would move dates in the plan, MSOPx reverts the change.
 
@@ -56,7 +59,7 @@ If taking over progress would move dates in the plan, MSOPx reverts the change.
 - Without work or a resource in Project, the value in OpenProject stays, unless MSOPx set it and it is unchanged since. Then it is cleared.
 - Relations removed from the plan are reported, not deleted. Relations created by hand in OpenProject are never changed.
 
-**Not synchronized:** descriptions, comments, priorities, other custom fields, costs, baselines, calendars, and material and cost resources.
+**Not synchronized:** descriptions, comments, priorities, other custom fields, baselines, calendars, costs (except the actual costs for the earned value), and material and cost resources.
 
 ## Build
 

@@ -295,4 +295,22 @@ public class ReadTests
     [Fact]
     public void Empty_token_is_rejected() =>
         Assert.Throws<ArgumentException>(() => new OpenProjectClient("https://op.example", " "));
+
+    [Fact]
+    public async Task Time_entries_are_read_without_running_ones_and_meetings()
+    {
+        static string Entry(int id, string hours, string entity, string ongoing = "false") => $$"""
+            {"_type":"TimeEntry","id":{{id}},"hours":{{hours}},"spentOn":"2027-01-04","ongoing":{{ongoing}},
+            "_links":{"entity":{"href":"/api/v3/{{entity}}"},"user":{"href":"/api/v3/users/20"} } }
+            """;
+        var server = new FakeServer().On("GET", "offset=2", Json.Page(4, null, Entry(4, "\"PT1H\"", "work_packages/8")))
+            .On("GET", "/time_entries", Json.Page(4, "/api/v3/time_entries?offset=2", Entry(1, "\"PT20M\"", "work_packages/7"),
+                Entry(2, "null", "work_packages/7", "true"), Entry(3, "\"PT1H\"", "meetings/7")));
+        IReadOnlyList<TimeEntry> entries = await server.Client().GetTimeEntriesAsync(new ProjectRef(5, "customField4"));
+
+        Assert.Equal(new[] { (7, 20, new DateTime(2027, 1, 4)), (8, 20, new DateTime(2027, 1, 4)) },
+            entries.Select(e => (e.WorkPackageId, e.UserId, e.Day)));
+        Assert.Equal(1.0 / 3, entries[0].Hours, 6);
+        Assert.Contains("\"project_id\":{\"operator\":\"=\",\"values\":[\"5\"]}", server.Calls[0].PathAndQuery);
+    }
 }

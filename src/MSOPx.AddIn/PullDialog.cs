@@ -38,6 +38,7 @@ namespace MSOPx.AddIn
             _showOutside = showOutside;
             _selectNew = selectNew;
             _apply = apply;
+            Adapter.ReadsCosts = NeedsTimeEntries;
             UpdateButtons();
             _apply.Click += async (s, e) => await RunAsync(ApplyAsync);
             _showOutside.CheckedChanged += (s, e) => FillGrid(ShowMissing);
@@ -45,6 +46,8 @@ namespace MSOPx.AddIn
                 .Where(l => l.Tag is ImportRow row && row.SelectedByDefault), true));
             Grid.CellValueChanged += (s, e) => SelectRelated(e.RowIndex);
         }
+
+        protected override bool NeedsTimeEntries => Settings.Sync?.EarnedValue == true;
 
         protected override void ClearChanges()
         {
@@ -65,7 +68,7 @@ namespace MSOPx.AddIn
 
         protected override void ShowChanges()
         {
-            _items = PullDiff.Compute(Plan, Remote, Settings.Sync);
+            _items = PullDiff.Compute(Plan, Remote, Settings.Sync, Options);
             _changes = PullDiff.ComputeChanges(Plan, Remote, Options);
             Dictionary<Guid, PullItem> items = _items.ToDictionary(i => i.TaskGuid);
             ILookup<Guid, PullChange> changes = _changes.ToLookup(c => c.Task.Guid);
@@ -79,10 +82,17 @@ namespace MSOPx.AddIn
 
                 if (items.TryGetValue(task.Guid, out PullItem item))
                 {
-                    DataGridViewRow line = AddRow(item, true);
+                    DataGridViewRow line = AddRow(item, item.HasChanges);
                     line.Cells["Task"].Value = task.Name;
-                    line.Cells["InPlan"].Value = Describe(item, item.OldPercent, item.OldStatus, item.OldSpentHours);
-                    line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus, item.NewSpentHours);
+                    line.Cells["InPlan"].Value = Describe(item, item.OldPercent, item.OldStatus, item.OldSpentHours, item.OldCost,
+                        item.OldPhysicalPercent);
+                    line.Cells["Old"].Value = Describe(item, item.NewPercent, item.NewStatus, item.NewSpentHours, item.NewCost,
+                        item.NewPhysicalPercent);
+                    line.Cells["Warning"].Value = Lines(new[]
+                    {
+                        item.Obstacle == null ? null : Texts.Format("Cost_" + item.Obstacle, item.ObstacleHours),
+                        item.RepeatsEarnedValue ? Texts.Get("EarnedValueAgain") : null,
+                    }.Where(l => l != null));
                 }
             }
 
@@ -94,13 +104,18 @@ namespace MSOPx.AddIn
             _selectNew.Visible = _missing.Rows.Any(r => r.SelectedByDefault);
             ShowMissing();
 
-            int count = _items.Count + _changes.Count, notSelected = _changes.Count(c => !c.SelectedByDefault);
+            int count = _items.Count(i => i.HasChanges) + _changes.Count, notSelected = _changes.Count(c => !c.SelectedByDefault);
             Message = count == 0
                 ? Texts.Get(PullDiff.HasLinkedTasks(Plan, Remote) ? "NothingToPull" : "NothingLinked")
                 : Texts.Count("PullFound", count) + (notSelected > 0 ? " " + Texts.Count("PullNotSelected", notSelected) : "")
                     + (_items.Any(i => i.OldPercent != i.NewPercent) ? Environment.NewLine + Texts.Get("ProgressMeaning") : "");
             int added = _missing.Rows.Count(r => r.Reason == SyncAction.NewInOpenProject);
             Message += (added > 0 ? Environment.NewLine + Texts.Count("NewNotInPlan", added) : "") + SettingsNote(f => f != PlanField.Type && f != PlanField.Relations);
+            if (NeedsTimeEntries)
+            {
+                Message += string.Concat(EarnedValueCheck.Compute(Plan, Remote, Options)
+                    .Select(i => Environment.NewLine + Texts.Count("Earned_" + i.Key, i.Value)));
+            }
         }
 
         private void ShowChange(PullChange change)
@@ -156,7 +171,7 @@ namespace MSOPx.AddIn
             : start?.Date == finish?.Date ? start.Value.ToShortDateString()
             : (start?.ToShortDateString() ?? "?") + " – " + (finish?.ToShortDateString() ?? "?");
 
-        private static string Describe(PullItem item, int percent, string status, double? spent)
+        private string Describe(PullItem item, int percent, string status, double? spent, decimal? cost, int? physicalPercent)
         {
             var lines = new List<string>();
             if (item.OldPercent != item.NewPercent)
@@ -172,6 +187,16 @@ namespace MSOPx.AddIn
             if (item.OldSpentHours != item.NewSpentHours)
             {
                 lines.Add(Texts.Get("SpentTime") + ": " + Texts.Format("Hours", spent));
+            }
+
+            if (item.NewCosts != null)
+            {
+                lines.Add(Texts.Format("ActualCost", cost, Adapter.CurrencySymbol));
+            }
+
+            if (item.NewPhysicalPercent != null)
+            {
+                lines.Add(Texts.Format("PhysicalProgress", physicalPercent?.ToString() ?? "–"));
             }
 
             return Lines(lines);

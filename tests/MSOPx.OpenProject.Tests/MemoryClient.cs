@@ -28,6 +28,9 @@ internal sealed class MemoryClient : IOpenProjectClient
         return snapshot;
     }
 
+    public Task<IReadOnlyList<TimeEntry>> GetTimeEntriesAsync(ProjectRef project, CancellationToken cancellation = default,
+        IProgress<LoadProgress>? progress = null) => throw new NotSupportedException();
+
     public Task<RemoteWorkPackage> GetWorkPackageAsync(ProjectRef project, int id, CancellationToken cancellation = default) =>
         Task.FromResult(Copy(WorkPackages[id]));
 

@@ -12,6 +12,9 @@ namespace MSOPx.Core
 
         /// <summary>Who can be assigned in the project. Null if unknown, then nobody is assigned.</summary>
         public List<RemotePrincipal>? Assignees { get; set; }
+
+        /// <summary>Only loaded for the earned value, otherwise null.</summary>
+        public List<TimeEntry>? TimeEntries { get; set; }
     }
 
     public sealed class RemoteWorkPackage
