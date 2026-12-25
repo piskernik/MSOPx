@@ -1,0 +1,116 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using MSProject = Microsoft.Office.Interop.MSProject;
+using Office = Microsoft.Office.Core;
+
+namespace MSOPx.AddIn
+{
+    /// <summary>Ribbon callbacks. Office calls these by name from MainRibbon.xml.</summary>
+    [ComVisible(true)]
+    public class MainRibbon : Office.IRibbonExtensibility
+    {
+        private const string RibbonResource = "MSOPx.AddIn.MainRibbon.xml";
+
+        public string GetCustomUI(string ribbonId)
+        {
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(RibbonResource))
+            {
+                if (stream == null)
+                {
+                    throw new InvalidOperationException("Missing embedded resource: " + RibbonResource);
+                }
+
+                using (var reader = new StreamReader(stream))
+                {
+                    return reader.ReadToEnd();
+                }
+            }
+        }
+
+        /// <summary>Labels live in Resources.resx, keyed by control id.</summary>
+        public string GetLabel(Office.IRibbonControl control) => Texts.Get(control.Id);
+
+        public string GetScreentip(Office.IRibbonControl control) => Texts.Get(control.Id + "_Tip");
+
+        public void OnConnectClick(Office.IRibbonControl control) => Run(project => Connect(project));
+
+        public void OnPreviewClick(Office.IRibbonControl control) => Run(project => Compare(project,
+            (settings, token) => new SyncDialog(project, settings, token, canSend: false)));
+
+        public void OnSendClick(Office.IRibbonControl control) => Run(project => Compare(project,
+            (settings, token) => new SyncDialog(project, settings, token, canSend: true)));
+
+        public void OnPullClick(Office.IRibbonControl control) => Run(project => Compare(project,
+            (settings, token) => new PullDialog(project, settings, token)));
+
+        private static bool Connect(MSProject.Project project)
+        {
+            using (var dialog = new ConnectDialog(project))
+            {
+                return dialog.ShowDialog(new ProjectWindow()) == DialogResult.OK;
+            }
+        }
+
+        private static void Compare(MSProject.Project project, Func<ConnectionSettings, string, CompareDialog> create)
+        {
+            ConnectionSettings settings = ConnectionSettings.Read(project);
+            string token = settings == null ? null : TokenStore.Read(settings.Url);
+            if (string.IsNullOrEmpty(token))
+            {
+                // Not connected yet, or the plan comes from another computer.
+                if (!Connect(project))
+                {
+                    return;
+                }
+
+                settings = ConnectionSettings.Read(project);
+                token = TokenStore.Read(settings.Url);
+            }
+
+            using (CompareDialog dialog = create(settings, token))
+            {
+                dialog.ShowDialog(new ProjectWindow());
+            }
+        }
+
+        /// <summary>Office swallows exceptions from callbacks, so they are shown here.</summary>
+        private static void Run(Action<MSProject.Project> action)
+        {
+            try
+            {
+                // Without it, awaits would continue on another thread. Project must be used on this one only.
+                if (!(SynchronizationContext.Current is WindowsFormsSynchronizationContext))
+                {
+                    SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                }
+
+                MSProject.Application application = Globals.ThisAddIn.Application;
+                if (application.Projects.Count == 0)
+                {
+                    Show(Texts.Get("NoProjectOpen"), MessageBoxIcon.Information);
+                    return;
+                }
+
+                action(application.ActiveProject);
+            }
+            catch (Exception error)
+            {
+                Log.Write(error);
+                Show(error.Message, MessageBoxIcon.Error);
+            }
+        }
+
+        private static void Show(string text, MessageBoxIcon icon) =>
+            MessageBox.Show(new ProjectWindow(), text, "MSOPx", MessageBoxButtons.OK, icon);
+
+        private sealed class ProjectWindow : IWin32Window
+        {
+            public IntPtr Handle { get; } = Process.GetCurrentProcess().MainWindowHandle;
+        }
+    }
+}

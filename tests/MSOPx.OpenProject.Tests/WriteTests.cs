@@ -1,0 +1,129 @@
+using MSOPx.Core;
+using Newtonsoft.Json.Linq;
+
+namespace MSOPx.OpenProject.Tests;
+
+public class WriteTests
+{
+    private static readonly ProjectRef Project = new(8, "customField4");
+    private static readonly Guid Task1 = Guid.Parse("0a0b0c0d-0000-0000-0000-00000000000f");
+    private const string StoredGuid = "\"0A0B0C0D-0000-0000-0000-00000000000F\"";
+
+    private static DesiredWorkPackage Desired(bool summary = false, bool milestone = false)
+    {
+        var plan = new PlanSnapshot();
+        plan.Tasks.Add(new PlanTask
+        {
+            Guid = Task1, Name = "A", IsSummary = summary, IsMilestone = milestone,
+            Start = new DateTime(2027, 1, 4, 8, 0, 0), Finish = new DateTime(2027, 1, 5, 17, 0, 0),
+        });
+        return SyncDiff.Compute(plan, new RemoteSnapshot(), new TypeMapping(1, 2, 3)).Desired[Task1];
+    }
+
+    private static void AssertJson(string expected, JObject? actual) =>
+        Assert.True(JToken.DeepEquals(JObject.Parse(expected), actual), $"Actual: {actual}");
+
+    [Fact]
+    public async Task Create_sends_all_fields_of_a_task()
+    {
+        var server = new FakeServer().On("POST", "/api/v3/workspaces/8/work_packages?notify=false",
+            Json.Wp(12, guid: StoredGuid, parent: "\"/api/v3/work_packages/10\""), 201);
+
+        WriteResult result = await server.Client().CreateWorkPackageAsync(Project, Task1, Desired(), 10);
+
+        Assert.Equal(12, result.WorkPackage.Id);
+        Assert.Empty(result.Deviations);
+        AssertJson($$$"""
+            {"subject":"A","customField4":{{{StoredGuid}}},"scheduleManually":true,"ignoreNonWorkingDays":false,
+             "startDate":"2027-01-04","dueDate":"2027-01-05",
+             "_links":{"type":{"href":"/api/v3/types/1"},"parent":{"href":"/api/v3/work_packages/10"} } }
+            """, server.Calls[0].Body);
+    }
+
+    [Fact]
+    public async Task Milestones_send_a_single_date()
+    {
+        var server = new FakeServer().On("POST", "/work_packages",
+            Json.Wp(12, "\"date\":\"2027-01-05\"", type: 2, guid: StoredGuid), 201);
+
+        WriteResult result = await server.Client().CreateWorkPackageAsync(Project, Task1, Desired(milestone: true), null);
+
+        Assert.Empty(result.Deviations);
+        AssertJson($$$"""
+            {"subject":"A","customField4":{{{StoredGuid}}},"scheduleManually":true,"ignoreNonWorkingDays":false,
+             "date":"2027-01-05","_links":{"type":{"href":"/api/v3/types/2"},"parent":{"href":null} } }
+            """, server.Calls[0].Body);
+    }
+
+    [Fact]
+    public async Task Summaries_are_created_manually_scheduled_and_never_send_dates()
+    {
+        string answer = Json.Wp(12, "\"startDate\":null,\"dueDate\":null", type: 3, guid: StoredGuid);
+        var server = new FakeServer().On("POST", "/work_packages", answer, 201).On("PATCH", "/work_packages/12", answer);
+        OpenProjectClient client = server.Client();
+
+        await client.CreateWorkPackageAsync(Project, Task1, Desired(summary: true), null);
+        await client.UpdateWorkPackageAsync(Project, 12, 3, Task1, Desired(summary: true), null);
+
+        const string common = $$"""
+            "subject":"A","customField4":{{StoredGuid}},"_links":{"type":{"href":"/api/v3/types/3"},"parent":{"href":null} }
+            """;
+        AssertJson($$"""{"scheduleManually":true,{{common}}}""", server.Calls[0].Body);
+        AssertJson($$"""{"lockVersion":3,{{common}}}""", server.Calls[1].Body);
+    }
+
+    [Fact]
+    public async Task Update_sends_the_lock_version_without_notification()
+    {
+        var server = new FakeServer().On("PATCH", "/api/v3/work_packages/12?notify=false", Json.Wp(12, guid: StoredGuid));
+        await server.Client().UpdateWorkPackageAsync(Project, 12, 7, Task1, Desired(), null);
+        Assert.Equal(7, (int)server.Calls[0].Body!["lockVersion"]!);
+    }
+
+    [Fact]
+    public async Task Silently_changed_values_are_reported()
+    {
+        var server = new FakeServer().On("POST", "/work_packages", Json.Wp(12,
+            "\"startDate\":\"2027-01-07\",\"dueDate\":\"2027-01-08\"", type: 5, subject: "B", manual: false,
+            parent: "\"/api/v3/work_packages/99\""), 201);
+
+        WriteResult result = await server.Client().CreateWorkPackageAsync(Project, Task1, Desired(), 10);
+
+        Assert.Equal(12, result.WorkPackage.Id);
+        Assert.Equal(["subject", "type", "parent", "customField4", "scheduleManually", "startDate", "dueDate"],
+            result.Deviations);
+    }
+
+    [Fact]
+    public async Task Relations_are_created_with_marker_from_successor_to_predecessor()
+    {
+        var server = new FakeServer().On("POST", "/api/v3/work_packages/11/relations", Json.Relation(5, 11, 10), 201);
+
+        RemoteRelation relation = await server.Client().CreateRelationAsync(11, 10, "follows", -2);
+
+        Assert.Equal(5, relation.Id);
+        AssertJson("""{"type":"follows","lag":-2,"description":"MSOPx","_links":{"to":{"href":"/api/v3/work_packages/10"}}}""",
+            server.Calls[0].Body);
+    }
+
+    [Fact]
+    public async Task Relation_update_sends_the_lag_for_follows_only()
+    {
+        var server = new FakeServer().On("PATCH", "/api/v3/relations/5", Json.Relation(5, 11, 10));
+        OpenProjectClient client = server.Client();
+
+        await client.UpdateRelationAsync(5, "follows", 0);
+        await client.UpdateRelationAsync(5, "relates", 0);
+
+        AssertJson("""{"type":"follows","lag":0}""", server.Calls[0].Body);
+        AssertJson("""{"type":"relates"}""", server.Calls[1].Body);
+    }
+
+    [Fact]
+    public async Task Links_contain_the_folder_of_the_instance()
+    {
+        var server = new FakeServer().On("POST", "/openproject/api/v3/work_packages/11/relations", Json.Relation(5, 11, 10), 201);
+        await server.Client("https://op.example/openproject").CreateRelationAsync(11, 10, "follows", 0);
+        Assert.Equal("/openproject/api/v3/work_packages/10", (string?)server.Calls[0].Body!.SelectToken("_links.to.href"));
+    }
+}

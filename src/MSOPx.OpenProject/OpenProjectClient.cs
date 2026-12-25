@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using MSOPx.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace MSOPx.OpenProject
+{
+    /// <summary>Client for API v3. Behaviour measured against OpenProject 17.1.0.</summary>
+    public sealed class OpenProjectClient : IOpenProjectClient, IDisposable
+    {
+        public const string GuidFieldName = "MSP GUID";
+
+        private const int PageSize = 200;
+
+        /// <summary>The ids are part of the address, whose length is limited.</summary>
+        private const int RelationChunk = 100;
+
+        private readonly ApiConnection _api;
+
+        /// <param name="instanceUrl">Address of the instance. Plain http is accepted for this computer only.</param>
+        /// <param name="handler">For tests. Must not follow redirects.</param>
+        /// <param name="timeout">Per request, 100 seconds by default.</param>
+        /// <param name="log">Receives one line per request, free of addresses, names and tokens.</param>
+        public OpenProjectClient(string instanceUrl, string token, HttpMessageHandler? handler = null,
+            TimeSpan? timeout = null, Action<string>? log = null)
+        {
+            _api = new ApiConnection(instanceUrl, token, handler, timeout ?? TimeSpan.FromSeconds(100), log);
+        }
+
+        public void Dispose() => _api.Dispose();
+
+        public async Task<ServerInfo> TestConnectionAsync(CancellationToken cancellation = default)
+        {
+            JObject root = await _api.GetAsync("", cancellation).ConfigureAwait(false);
+            if (root.Text("_type") != "Root")
+            {
+                throw ApiConnection.Unexpected("There is no OpenProject API at this address.");
+            }
+
+            JObject user = await _api.GetAsync("/users/me", cancellation).ConfigureAwait(false);
+            return new ServerInfo(root.Text("instanceName") ?? "", root.Text("coreVersion"), user.Text("name") ?? "");
+        }
+
+        public async Task<IReadOnlyList<ProjectInfo>> GetProjectsAsync(CancellationToken cancellation = default)
+        {
+            List<JObject> projects = await _api.GetAllAsync("/projects?pageSize=" + PageSize, cancellation)
+                .ConfigureAwait(false);
+            return projects.Where(p => p.Bool("active"))
+                .Select(p => new ProjectInfo(p.Id(), p.Text("identifier") ?? "", p.Text("name") ?? "")).ToList();
+        }
+
+        public async Task<IReadOnlyList<TypeInfo>> GetTypesAsync(int projectId, CancellationToken cancellation = default)
+        {
+            List<JObject> types = await _api.GetAllAsync($"/workspaces/{projectId}/types", cancellation).ConfigureAwait(false);
+            return types.Select(t => new TypeInfo(t.Id(), t.Text("name") ?? "", t.Bool("isMilestone"))).ToList();
+        }
+
+        public async Task<IReadOnlyList<StatusInfo>> GetStatusesAsync(CancellationToken cancellation = default)
+        {
+            List<JObject> statuses = await _api.GetAllAsync("/statuses", cancellation).ConfigureAwait(false);
+            return statuses.Select(s => new StatusInfo(s.Id(), s.Text("name") ?? "", s.Bool("isClosed"))).ToList();
+        }
+
+        public async Task<TypeCheck> CheckTypeAsync(int projectId, int typeId, CancellationToken cancellation = default)
+        {
+            var body = new JObject { ["subject"] = "MSOPx", ["_links"] = new JObject { ["type"] = Link("types", typeId) } };
+            JObject form = await _api.PostAsync($"/workspaces/{projectId}/work_packages/form", body, cancellation)
+                .ConfigureAwait(false);
+            if (!(form.SelectToken("_embedded.schema") is JObject schema)
+                || !(form.SelectToken("_embedded.payload") is JObject payload))
+            {
+                throw ApiConnection.Unexpected("The form has no schema.");
+            }
+
+            if (payload.LinkId("type") != typeId)
+            {
+                // OpenProject falls back to the default type without an error.
+                throw new OpenProjectException(OpenProjectErrorKind.NotFound, "The type is not available in this project.");
+            }
+
+            List<ErrorDetail> blockers = (form.SelectToken("_embedded.validationErrors") as JObject)?.Properties()
+                .Select(p => new ErrorDetail(p.Name, (p.Value as JObject)?.Text("message") ?? "")).ToList()
+                ?? new List<ErrorDetail>();
+
+            JProperty? field = schema.Properties().FirstOrDefault(p =>
+                p.Name.StartsWith("customField", StringComparison.Ordinal)
+                && (p.Value as JObject)?.Text("name") == GuidFieldName);
+            if (field == null)
+            {
+                return new TypeCheck(GuidFieldState.Missing, null, blockers);
+            }
+
+            var definition = (JObject)field.Value;
+            GuidFieldState state = definition.Text("type") != "String" ? GuidFieldState.WrongFormat
+                : !definition.Bool("writable") ? GuidFieldState.ReadOnly
+                : GuidFieldState.Ok;
+            return new TypeCheck(state, field.Name, blockers);
+        }
+
+        public async Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
+            CancellationToken cancellation = default)
+        {
+            var snapshot = new RemoteSnapshot();
+            snapshot.WorkPackages.AddRange(await QueryAsync(project, new JArray(), cancellation).ConfigureAwait(false));
+
+            var relationIds = new HashSet<int>();
+            for (int i = 0; i < snapshot.WorkPackages.Count; i += RelationChunk)
+            {
+                var ids = snapshot.WorkPackages.Skip(i).Take(RelationChunk).Select(w => Number(w.Id));
+                string filters = Encode(new JArray(Filter("involved", "=", ids)));
+                List<JObject> relations = await _api
+                    .GetAllAsync($"/relations?pageSize={PageSize}&filters={filters}", cancellation).ConfigureAwait(false);
+
+                // A relation between two chunks is found twice.
+                snapshot.Relations.AddRange(relations.Select(ReadRelation).Where(r => relationIds.Add(r.Id)));
+            }
+
+            await LoadCalendarAsync(snapshot.Calendar, from, to, cancellation).ConfigureAwait(false);
+            return snapshot;
+        }
+
+        public async Task<RemoteWorkPackage> GetWorkPackageAsync(ProjectRef project, int id,
+            CancellationToken cancellation = default) =>
+            ReadWorkPackage(await _api.GetAsync($"/work_packages/{id}", cancellation).ConfigureAwait(false), project);
+
+        public async Task<IReadOnlyList<RemoteWorkPackage>> FindByTaskGuidAsync(ProjectRef project, Guid taskGuid,
+            CancellationToken cancellation = default)
+        {
+            var filters = new JArray(Filter(project.GuidField, "=", new[] { SyncState.FormatGuid(taskGuid) }));
+            return await QueryAsync(project, filters, cancellation).ConfigureAwait(false);
+        }
+
+        public async Task<WriteResult> CreateWorkPackageAsync(ProjectRef project, Guid taskGuid,
+            DesiredWorkPackage desired, int? parentId, CancellationToken cancellation = default)
+        {
+            JObject body = Body(project, taskGuid, desired, parentId);
+
+            // Summaries too: OpenProject rejects false as long as there are no children.
+            body["scheduleManually"] = true;
+            JObject answer = await _api
+                .PostAsync($"/workspaces/{project.Id}/work_packages?notify=false", body, cancellation).ConfigureAwait(false);
+            return Result(answer, project, taskGuid, desired, parentId);
+        }
+
+        public async Task<WriteResult> UpdateWorkPackageAsync(ProjectRef project, int id, int lockVersion, Guid taskGuid,
+            DesiredWorkPackage desired, int? parentId, CancellationToken cancellation = default)
+        {
+            JObject body = Body(project, taskGuid, desired, parentId);
+            body["lockVersion"] = lockVersion;
+            JObject answer = await _api.PatchAsync($"/work_packages/{id}?notify=false", body, cancellation)
+                .ConfigureAwait(false);
+            return Result(answer, project, taskGuid, desired, parentId);
+        }
+
+        public async Task<RemoteRelation> CreateRelationAsync(int fromId, int toId, string type, int lag,
+            CancellationToken cancellation = default)
+        {
+            JObject body = RelationBody(type, lag);
+            body["description"] = RemoteRelation.OwnMarker;
+            body["_links"] = new JObject { ["to"] = Link("work_packages", toId) };
+            return ReadRelation(await _api.PostAsync($"/work_packages/{fromId}/relations", body, cancellation)
+                .ConfigureAwait(false));
+        }
+
+        public async Task<RemoteRelation> UpdateRelationAsync(int id, string type, int lag,
+            CancellationToken cancellation = default) =>
+            ReadRelation(await _api.PatchAsync($"/relations/{id}", RelationBody(type, lag), cancellation)
+                .ConfigureAwait(false));
+
+        private async Task<List<RemoteWorkPackage>> QueryAsync(ProjectRef project, JArray filters,
+            CancellationToken cancellation)
+        {
+            // Without explicit filters OpenProject leaves out closed work packages. The order by id keeps
+            // the pages stable while others create work packages.
+            string sort = Encode(new JArray { new JArray("id", "asc") });
+            List<JObject> found = await _api.GetAllAsync($"/workspaces/{project.Id}/work_packages?pageSize={PageSize}"
+                + $"&includeSubprojects=false&sortBy={sort}&filters={Encode(filters)}", cancellation).ConfigureAwait(false);
+            return found.Select(w => ReadWorkPackage(w, project)).ToList();
+        }
+
+        private async Task LoadCalendarAsync(WorkCalendar calendar, DateTime from, DateTime to,
+            CancellationToken cancellation)
+        {
+            List<JObject> week = await _api.GetAllAsync("/days/week", cancellation).ConfigureAwait(false);
+            calendar.NonWorkingWeekdays.Clear();
+            foreach (JObject day in week.Where(d => !d.Bool("working")))
+            {
+                // OpenProject counts from Monday = 1 to Sunday = 7.
+                int number = day.Int("day") ?? throw ApiConnection.Unexpected("A weekday has no number.");
+                calendar.NonWorkingWeekdays.Add((DayOfWeek)(number % 7));
+            }
+
+            string filters = Encode(new JArray(Filter("date", "<>d", new[] { Date(from)!, Date(to)! })));
+            List<JObject> holidays = await _api.GetAllAsync("/days/non_working?filters=" + filters, cancellation)
+                .ConfigureAwait(false);
+            foreach (JObject holiday in holidays)
+            {
+                calendar.Holidays.Add(holiday.Date("date") ?? throw ApiConnection.Unexpected("A holiday has no date."));
+            }
+        }
+
+        private JObject Body(ProjectRef project, Guid taskGuid, DesiredWorkPackage desired, int? parentId)
+        {
+            var body = new JObject
+            {
+                ["subject"] = desired.Subject,
+                [project.GuidField] = SyncState.FormatGuid(taskGuid),
+                ["_links"] = new JObject
+                {
+                    ["type"] = Link("types", desired.TypeId),
+                    ["parent"] = parentId is int parent ? Link("work_packages", parent) : new JObject { ["href"] = null },
+                },
+            };
+
+            // OpenProject derives the schedule of summaries from their children.
+            if (!desired.IsSummary)
+            {
+                body["scheduleManually"] = desired.ScheduleManually;
+                body["ignoreNonWorkingDays"] = desired.IgnoreNonWorkingDays;
+                if (desired.IsMilestone)
+                {
+                    body["date"] = Date(desired.DueDate);
+                }
+                else
+                {
+                    body["startDate"] = Date(desired.StartDate);
+                    body["dueDate"] = Date(desired.DueDate);
+                }
+            }
+
+            return body;
+        }
+
+        private static WriteResult Result(JObject answer, ProjectRef project, Guid taskGuid, DesiredWorkPackage desired,
+            int? parentId)
+        {
+            RemoteWorkPackage wp = ReadWorkPackage(answer, project);
+            var deviations = new List<string>();
+
+            void Check(string field, bool equal)
+            {
+                if (!equal)
+                {
+                    deviations.Add(field);
+                }
+            }
+
+            Check("subject", wp.Subject == desired.Subject);
+            Check("type", wp.TypeId == desired.TypeId);
+            Check("parent", wp.ParentId == parentId);
+            Check(project.GuidField, wp.MspGuid == SyncState.FormatGuid(taskGuid));
+            if (!desired.IsSummary)
+            {
+                Check("scheduleManually", wp.ScheduleManually == desired.ScheduleManually);
+                Check("ignoreNonWorkingDays", wp.IgnoreNonWorkingDays == desired.IgnoreNonWorkingDays);
+                Check("startDate", wp.StartDate == desired.StartDate);
+                Check("dueDate", wp.DueDate == desired.DueDate);
+            }
+
+            return new WriteResult(wp, deviations);
+        }
+
+        private static RemoteWorkPackage ReadWorkPackage(JObject json, ProjectRef project)
+        {
+            // Milestones have a single "date" instead of start and due date.
+            bool isMilestone = json.ContainsKey("date");
+            return new RemoteWorkPackage
+            {
+                Id = json.Id(),
+                LockVersion = json.Int("lockVersion") ?? throw ApiConnection.Unexpected("The answer has no lock version."),
+                Subject = json.Text("subject") ?? "",
+                TypeId = json.RequiredLinkId("type"),
+                ParentId = json.LinkId("parent"),
+                StartDate = json.Date(isMilestone ? "date" : "startDate"),
+                DueDate = json.Date(isMilestone ? "date" : "dueDate"),
+                ScheduleManually = json.Bool("scheduleManually"),
+                IgnoreNonWorkingDays = json.Bool("ignoreNonWorkingDays"),
+                MspGuid = json.Text(project.GuidField),
+                PercentageDone = json.Int("percentageDone"),
+                StatusName = json.LinkTitle("status"),
+            };
+        }
+
+        private static RemoteRelation ReadRelation(JObject json) => new RemoteRelation
+        {
+            Id = json.Id(),
+            FromId = json.RequiredLinkId("from"),
+            ToId = json.RequiredLinkId("to"),
+            Type = json.Text("type") ?? throw ApiConnection.Unexpected("The relation has no type."),
+            Lag = json.Int("lag") ?? 0,
+            Description = json.Text("description"),
+        };
+
+        private static JObject RelationBody(string type, int lag)
+        {
+            var body = new JObject { ["type"] = type };
+            if (type == RemoteRelation.Follows)
+            {
+                body["lag"] = lag;
+            }
+
+            return body;
+        }
+
+        private JObject Link(string resource, int id) => new JObject { ["href"] = $"{_api.Root}/{resource}/{Number(id)}" };
+
+        private static JObject Filter(string name, string op, IEnumerable<string> values) => new JObject
+        {
+            [name] = new JObject { ["operator"] = op, ["values"] = new JArray(values) },
+        };
+
+        private static string Encode(JArray json) => Uri.EscapeDataString(json.ToString(Formatting.None));
+
+        private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        private static string? Date(DateTime? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+}

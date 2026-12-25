@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+.vs/
+packages/
+*.user
+*.suo
+
+# Signing keys and secrets
+*.pfx
+*.snk
+.env

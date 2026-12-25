@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using MSOPx.Core;
+using MSOPx.OpenProject;
+using MSProject = Microsoft.Office.Interop.MSProject;
+
+namespace MSOPx.AddIn
+{
+    /// <summary>Loads plan and OpenProject, shows a table of changes and runs one step at a time.</summary>
+    internal abstract class CompareDialog : Form
+    {
+        private readonly DataGridView _grid = new DataGridView { Name = "Changes", Dock = DockStyle.Fill };
+        private readonly Label _message = new Label { Name = "Message", AutoSize = true, Dock = DockStyle.Fill };
+        private readonly ProgressBar _progress = new ProgressBar { Name = "Progress", Dock = DockStyle.Fill };
+        private readonly Button _refresh = new Button { Name = "Refresh", AutoSize = true };
+        private readonly Button _close = new Button { Name = "Close", AutoSize = true };
+        private readonly ConnectionSettings _settings;
+        private readonly ProjectAdapter _adapter;
+        private readonly OpenProjectClient _client;
+
+        private CancellationTokenSource _running;
+        private bool _closeWhenDone;
+        private bool _filling;
+        private ProjectRef _project;
+        private Dictionary<int, string> _typeNames = new Dictionary<int, string>();
+        private PlanSnapshot _plan;
+        private RemoteSnapshot _remote;
+
+        /// <param name="selectable">Shows the check boxes.</param>
+        /// <param name="columns">Name and relative width. Titles are the texts "Column_" plus name.</param>
+        /// <param name="actions">Buttons of the derived dialog.</param>
+        protected CompareDialog(MSProject.Project project, ConnectionSettings settings, string token, string title,
+            bool selectable, IEnumerable<(string Name, int Weight)> columns, params Button[] actions)
+        {
+            _settings = settings;
+            _adapter = new ProjectAdapter(project, settings.Fields);
+            _client = new OpenProjectClient(settings.Url, token, log: Log.Write);
+
+            Text = "MSOPx – " + Texts.Format(title, settings.ProjectName);
+            Font = SystemFonts.MessageBoxFont;
+            AutoScaleMode = AutoScaleMode.Font;
+            StartPosition = FormStartPosition.CenterParent;
+            MinimizeBox = ShowInTaskbar = ShowIcon = false;
+            ClientSize = new Size(Font.Height * 70, Font.Height * 36);
+            MinimumSize = new Size(Font.Height * 40, Font.Height * 18);
+            BuildLayout(selectable, columns, actions);
+            UpdateButtons();
+
+            _refresh.Click += async (s, e) => await RunAsync(LoadAsync);
+            _close.Click += (s, e) => Close();
+            _grid.SelectionChanged += (s, e) => UpdateButtons();
+            _grid.CellValueChanged += (s, e) => UpdateButtons();
+            _grid.CurrentCellDirtyStateChanged += (s, e) => _grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+        }
+
+        protected DataGridView Grid => _grid;
+        protected ProgressBar Progress => _progress;
+        protected ConnectionSettings Settings => _settings;
+        protected ProjectAdapter Adapter => _adapter;
+        protected OpenProjectClient Client => _client;
+        protected ProjectRef Project => _project;
+        protected IReadOnlyDictionary<int, string> TypeNames => _typeNames;
+        protected RemoteSnapshot Remote => _remote;
+
+        protected PlanSnapshot Plan
+        {
+            get => _plan;
+            set => _plan = value;
+        }
+
+        protected string Message
+        {
+            get => _message.Text;
+            set => _message.Text = value;
+        }
+
+        /// <summary>Set while writing: closing then only cancels, so that the result stays visible.</summary>
+        protected bool IsWriting { get; set; }
+
+        /// <summary>Forgets the last comparison.</summary>
+        protected abstract void ClearChanges();
+
+        /// <summary>Compares <see cref="Plan"/> and <see cref="Remote"/> and fills the table.</summary>
+        protected abstract void ShowChanges();
+
+        /// <summary>Also called by the constructor, before the one of the derived class has run.</summary>
+        protected abstract void UpdateActions(bool idle);
+
+        protected static string Lines(IEnumerable<string> lines) => string.Join(Environment.NewLine, lines);
+
+        /// <summary>Adds a row. Without a check box if it cannot be selected.</summary>
+        protected DataGridViewRow AddRow(object tag, bool canSelect)
+        {
+            DataGridViewRow line = _grid.Rows[_grid.Rows.Add()];
+            line.Tag = tag;
+            if (canSelect)
+            {
+                line.Cells["Selected"].Value = true;
+            }
+            else
+            {
+                line.Cells["Selected"] = new DataGridViewTextBoxCell { Value = "" };
+                line.Cells["Selected"].ReadOnly = true;
+            }
+
+            return line;
+        }
+
+        protected IEnumerable<T> SelectedRows<T>() where T : class => _grid.Rows.Cast<DataGridViewRow>()
+            .Where(l => l.Tag is T && l.Cells["Selected"].Value is true).Select(l => (T)l.Tag);
+
+        /// <summary>Changes many cells. The buttons are updated once at the end instead of after every cell.</summary>
+        protected void FillGrid(Action fill)
+        {
+            _filling = true;
+            try
+            {
+                fill();
+            }
+            finally
+            {
+                _filling = false;
+                UpdateButtons();
+            }
+        }
+
+        protected void UpdateButtons()
+        {
+            if (_filling)
+            {
+                return;
+            }
+
+            bool idle = _running == null;
+            _refresh.Enabled = idle;
+            _close.Text = Texts.Get(idle ? "Close" : "Cancel");
+            _grid.Columns["Selected"].ReadOnly = !idle;
+            UpdateActions(idle);
+        }
+
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            await RunAsync(LoadAsync);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (_running != null)
+            {
+                // Wait for the current request, so that every created work package gets its link.
+                e.Cancel = true;
+                _closeWhenDone = !IsWriting;
+                _running.Cancel();
+                _message.Text = Texts.Get("Cancelling");
+            }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _client.Dispose();
+            base.OnFormClosed(e);
+        }
+
+        protected async Task RunAsync(Func<CancellationToken, Task> step)
+        {
+            if (_running != null)
+            {
+                return;
+            }
+
+            _running = new CancellationTokenSource();
+            UseWaitCursor = true;
+            _progress.Style = ProgressBarStyle.Marquee;
+            _message.Text = Texts.Get("PleaseWait");
+            UpdateButtons();
+            Log.Write(GetType().Name + "." + step.Method.Name);
+            Stopwatch watch = Stopwatch.StartNew();
+            try
+            {
+                await step(_running.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                _message.Text = Texts.Get("Cancelled");
+            }
+            catch (OpenProjectException error)
+            {
+                _message.Text = Texts.Of(error);
+            }
+            catch (Exception error)
+            {
+                Log.Write(error);
+                _message.Text = error.Message;
+            }
+            finally
+            {
+                Log.Write($"{GetType().Name}.{step.Method.Name} ended after {watch.ElapsedMilliseconds} ms");
+                _running.Dispose();
+                _running = null;
+                IsWriting = false;
+                UseWaitCursor = false;
+                _progress.Style = ProgressBarStyle.Blocks;
+                UpdateButtons();
+                if (_closeWhenDone)
+                {
+                    Close();
+                }
+            }
+        }
+
+        private async Task LoadAsync(CancellationToken cancellation)
+        {
+            ClearChanges();
+            _grid.Rows.Clear();
+            _progress.Value = 0;
+
+            // The settings may be outdated: types and the custom field can change in OpenProject at any time.
+            string guidField = null;
+            foreach (int type in new[] { _settings.Types.TaskTypeId, _settings.Types.MilestoneTypeId, _settings.Types.SummaryTypeId }.Distinct())
+            {
+                TypeCheck check = await _client.CheckTypeAsync(_settings.ProjectId, type, cancellation);
+                if (check.GuidFieldState != GuidFieldState.Ok)
+                {
+                    _message.Text = Texts.Get("GuidField_" + check.GuidFieldState);
+                    return;
+                }
+
+                guidField = check.GuidField;
+            }
+
+            _project = new ProjectRef(_settings.ProjectId, guidField);
+            _typeNames = (await _client.GetTypesAsync(_settings.ProjectId, cancellation)).ToDictionary(t => t.Id, t => t.Name);
+            Stopwatch watch = Stopwatch.StartNew();
+            _plan = _adapter.Read();
+            Log.Write($"Plan: {_plan.Tasks.Count} tasks, {watch.ElapsedMilliseconds} ms");
+            DateTime[] dates = _plan.Tasks.SelectMany(t => new[] { t.Start, t.Finish }).Where(d => d != null)
+                .Select(d => d.Value.Date).DefaultIfEmpty(DateTime.Today).ToArray();
+            _remote = await _client.LoadAsync(_project, dates.Min().AddYears(-1), dates.Max().AddYears(1), cancellation);
+            Log.Write($"OpenProject: {_remote.WorkPackages.Count} work packages, {_remote.Relations.Count} relations");
+            watch.Restart();
+            FillGrid(ShowChanges);
+            Log.Write($"Table: {_grid.Rows.Count} rows, {watch.ElapsedMilliseconds} ms");
+        }
+
+        private void BuildLayout(bool selectable, IEnumerable<(string Name, int Weight)> columns, Button[] actions)
+        {
+            _grid.AllowUserToAddRows = _grid.AllowUserToDeleteRows = _grid.AllowUserToResizeRows = false;
+            _grid.RowHeadersVisible = false;
+            _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            _grid.BackgroundColor = SystemColors.Window;
+            _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCells;
+            _grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            _grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.TopLeft;
+            _grid.Columns.Add(new DataGridViewCheckBoxColumn
+            {
+                Name = "Selected", HeaderText = "", Width = Font.Height * 2, Visible = selectable,
+                DefaultCellStyle = { Alignment = DataGridViewContentAlignment.TopCenter },
+            });
+            foreach ((string name, int weight) in columns)
+            {
+                _grid.Columns.Add(new DataGridViewTextBoxColumn
+                {
+                    Name = name, HeaderText = Texts.Get("Column_" + name), ReadOnly = true, FillWeight = weight,
+                    AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, SortMode = DataGridViewColumnSortMode.NotSortable,
+                });
+            }
+
+            _refresh.Text = Texts.Get("Refresh");
+            _close.Text = Texts.Get("Close");
+
+            var buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right };
+            buttons.Controls.Add(_refresh);
+            buttons.Controls.AddRange(actions);
+            buttons.Controls.Add(_close);
+            var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(12) };
+            table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, Font.Height));
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.Controls.Add(_grid);
+            table.Controls.Add(_message);
+            table.Controls.Add(_progress);
+            table.Controls.Add(buttons);
+            Controls.Add(table);
+        }
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "solution": {
+    "path": "MSOPx.sln",
+    "projects": [
+      "src\\MSOPx.Core\\MSOPx.Core.csproj",
+      "src\\MSOPx.OpenProject\\MSOPx.OpenProject.csproj",
+      "tests\\MSOPx.Core.Tests\\MSOPx.Core.Tests.csproj",
+      "tests\\MSOPx.OpenProject.Tests\\MSOPx.OpenProject.Tests.csproj"
+    ]
+  }
+}

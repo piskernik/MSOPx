@@ -1,0 +1,492 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MSOPxTab" xml:space="preserve">
+    <value>MSOPx</value>
+  </data>
+  <data name="MSOPxGroup" xml:space="preserve">
+    <value>OpenProject</value>
+  </data>
+  <data name="MSOPxConnectButton" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="MSOPxConnectButton_Tip" xml:space="preserve">
+    <value>Connect this plan with an OpenProject project</value>
+  </data>
+  <data name="MSOPxPreviewButton" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="MSOPxPreviewButton_Tip" xml:space="preserve">
+    <value>Show what would change in OpenProject. Nothing is written.</value>
+  </data>
+  <data name="MSOPxSendButton" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="MSOPxSendButton_Tip" xml:space="preserve">
+    <value>Check the changes and send them to OpenProject</value>
+  </data>
+  <data name="NoProjectOpen" xml:space="preserve">
+    <value>No plan is open.</value>
+  </data>
+  <data name="ConnectTitle" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>Address of OpenProject</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>API token</value>
+  </data>
+  <data name="TokenHint" xml:space="preserve">
+    <value>You find the token in OpenProject under My account &gt; Access tokens. Leave the field empty to use the stored token.</value>
+  </data>
+  <data name="Check" xml:space="preserve">
+    <value>Check connection</value>
+  </data>
+  <data name="OpenProjectProject" xml:space="preserve">
+    <value>Project in OpenProject</value>
+  </data>
+  <data name="TaskType" xml:space="preserve">
+    <value>Type for tasks</value>
+  </data>
+  <data name="MilestoneType" xml:space="preserve">
+    <value>Type for milestones</value>
+  </data>
+  <data name="SummaryType" xml:space="preserve">
+    <value>Type for summary tasks</value>
+  </data>
+  <data name="FieldId" xml:space="preserve">
+    <value>Text field for the work package ID</value>
+  </data>
+  <data name="FieldStatus" xml:space="preserve">
+    <value>Text field for the status</value>
+  </data>
+  <data name="FieldState" xml:space="preserve">
+    <value>Text field for the sync state</value>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Remove link</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="PleaseWait" xml:space="preserve">
+    <value>Please wait …</value>
+  </data>
+  <data name="InvalidAddress" xml:space="preserve">
+    <value>Please enter an address that starts with https://.</value>
+  </data>
+  <data name="TokenMissing" xml:space="preserve">
+    <value>Please enter an API token.</value>
+  </data>
+  <data name="SignedIn" xml:space="preserve">
+    <value>Signed in as {0}. OpenProject{1}.</value>
+  </data>
+  <data name="NoProjects" xml:space="preserve">
+    <value>Signed in as {0}, but there is no project you can see.</value>
+  </data>
+  <data name="TypesMissing" xml:space="preserve">
+    <value>The project needs at least one normal type and one milestone type.</value>
+  </data>
+  <data name="FieldsNotDistinct" xml:space="preserve">
+    <value>Please choose three different text fields.</value>
+  </data>
+  <data name="FieldsOccupied" xml:space="preserve">
+    <value>These fields already contain data: {0}. MSOPx would overwrite it. Use them anyway?</value>
+  </data>
+  <data name="ChooseOtherFields" xml:space="preserve">
+    <value>Please choose other text fields.</value>
+  </data>
+  <data name="OtherTarget" xml:space="preserve">
+    <value>The plan is linked to another project. The links to its work packages will be removed from the plan. Nothing changes in OpenProject. Continue?</value>
+  </data>
+  <data name="GuidField_Missing" xml:space="preserve">
+    <value>The custom field "MSP GUID" is missing. An OpenProject administrator has to create it (format: text) and enable it for the type and the project.</value>
+  </data>
+  <data name="GuidField_WrongFormat" xml:space="preserve">
+    <value>The custom field "MSP GUID" must have the format "text", not "long text".</value>
+  </data>
+  <data name="GuidField_ReadOnly" xml:space="preserve">
+    <value>You may not write the custom field "MSP GUID".</value>
+  </data>
+  <data name="PreviewTitle" xml:space="preserve">
+    <value>Preview for {0}</value>
+  </data>
+  <data name="SendTitle" xml:space="preserve">
+    <value>Send to {0}</value>
+  </data>
+  <data name="Column_Action" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="Column_Task" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="Column_Old" xml:space="preserve">
+    <value>In OpenProject</value>
+  </data>
+  <data name="Column_New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Column_Warning" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Column_Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Action_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="Action_Update" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Action_Conflict" xml:space="preserve">
+    <value>Conflict: also changed in OpenProject</value>
+  </data>
+  <data name="Action_RemoteMissing" xml:space="preserve">
+    <value>Not found in OpenProject</value>
+  </data>
+  <data name="Action_Orphan" xml:space="preserve">
+    <value>Not in this plan</value>
+  </data>
+  <data name="Action_RelationCreate" xml:space="preserve">
+    <value>Create relation</value>
+  </data>
+  <data name="Action_RelationUpdate" xml:space="preserve">
+    <value>Change relation</value>
+  </data>
+  <data name="Action_Notice" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Relation_follows" xml:space="preserve">
+    <value>Follows "{0}", lag in working days: {1}</value>
+  </data>
+  <data name="Relation_relates" xml:space="preserve">
+    <value>Related to "{0}"</value>
+  </data>
+  <data name="Field_Subject" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Field_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Field_Parent" xml:space="preserve">
+    <value>Parent</value>
+  </data>
+  <data name="Field_StartDate" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Field_DueDate" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="Field_ScheduleManually" xml:space="preserve">
+    <value>Manually scheduled</value>
+  </data>
+  <data name="Field_IgnoreNonWorkingDays" xml:space="preserve">
+    <value>Work on non-working days</value>
+  </data>
+  <data name="Field_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="ChangesFound" xml:space="preserve">
+    <value>{0} changes. Nothing has been written yet.</value>
+  </data>
+  <data name="OnlyNotices" xml:space="preserve">
+    <value>Nothing to send, but there are notes.</value>
+  </data>
+  <data name="NoChanges" xml:space="preserve">
+    <value>No changes. Plan and OpenProject match.</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>Sending {0} of {1} …</value>
+  </data>
+  <data name="Cancelling" xml:space="preserve">
+    <value>Cancelling after the current step …</value>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>Cancelled.</value>
+  </data>
+  <data name="SendSummary" xml:space="preserve">
+    <value>{0} of {1} changes sent.</value>
+  </data>
+  <data name="SavePlan" xml:space="preserve">
+    <value>Please save the plan to keep the links.</value>
+  </data>
+  <data name="CompareAgain" xml:space="preserve">
+    <value>Please save the plan and refresh to see what is left.</value>
+  </data>
+  <data name="RestoreFailed" xml:space="preserve">
+    <value>OpenProject moved the dates, and they could not be put back.</value>
+  </data>
+  <data name="RestoreFailedCount" xml:space="preserve">
+    <value>{0} tasks have moved dates in OpenProject.</value>
+  </data>
+  <data name="Status_Sent" xml:space="preserve">
+    <value>Sent</value>
+  </data>
+  <data name="Status_SentWithDeviations" xml:space="preserve">
+    <value>Sent, but OpenProject changed</value>
+  </data>
+  <data name="Status_AlreadyExists" xml:space="preserve">
+    <value>Already existed and was linked. Please refresh.</value>
+  </data>
+  <data name="Status_ParentMissing" xml:space="preserve">
+    <value>Left out: the parent was not created</value>
+  </data>
+  <data name="Status_EndpointMissing" xml:space="preserve">
+    <value>Left out: one of the tasks is not in OpenProject</value>
+  </data>
+  <data name="Status_SuccessorNotSent" xml:space="preserve">
+    <value>Left out: the change of the task was not sent</value>
+  </data>
+  <data name="Status_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Status_NotReached" xml:space="preserve">
+    <value>Not sent</value>
+  </data>
+  <data name="Status_NotSelected" xml:space="preserve">
+    <value>Not selected</value>
+  </data>
+  <data name="Error_Authentication" xml:space="preserve">
+    <value>Sign-in failed. Please check the token.</value>
+  </data>
+  <data name="Error_Permission" xml:space="preserve">
+    <value>You lack a permission in OpenProject.</value>
+  </data>
+  <data name="Error_NotFound" xml:space="preserve">
+    <value>Not found in OpenProject.</value>
+  </data>
+  <data name="Error_Conflict" xml:space="preserve">
+    <value>Changed in OpenProject in the meantime.</value>
+  </data>
+  <data name="Error_Validation" xml:space="preserve">
+    <value>OpenProject rejected the values.</value>
+  </data>
+  <data name="Error_Timeout" xml:space="preserve">
+    <value>OpenProject did not answer in time.</value>
+  </data>
+  <data name="Error_Network" xml:space="preserve">
+    <value>OpenProject cannot be reached.</value>
+  </data>
+  <data name="Error_Server" xml:space="preserve">
+    <value>OpenProject reports an error.</value>
+  </data>
+  <data name="Error_UnexpectedResponse" xml:space="preserve">
+    <value>The answer does not come from OpenProject. Please check the address.</value>
+  </data>
+  <data name="Warning_SubjectTruncated" xml:space="preserve">
+    <value>The name is longer than 255 characters and is shortened.</value>
+  </data>
+  <data name="Warning_EmptyName" xml:space="preserve">
+    <value>A task without a name is not sent.</value>
+  </data>
+  <data name="Warning_InactiveTask" xml:space="preserve">
+    <value>An inactive task is not sent.</value>
+  </data>
+  <data name="Warning_LinkNotTrusted" xml:space="preserve">
+    <value>The stored ID could not be confirmed and is ignored.</value>
+  </data>
+  <data name="Warning_DuplicateMspGuid" xml:space="preserve">
+    <value>Another work package carries the same GUID, probably a copy.</value>
+  </data>
+  <data name="Warning_LagRounded" xml:space="preserve">
+    <value>The lag of a link is rounded to whole days.</value>
+  </data>
+  <data name="Warning_LagNotConvertible" xml:space="preserve">
+    <value>The lag of a link cannot be converted. The link is left out.</value>
+  </data>
+  <data name="Warning_LinkTypeNotSupported" xml:space="preserve">
+    <value>OpenProject knows finish-to-start only. Other links become "related to".</value>
+  </data>
+  <data name="Warning_ExternalPredecessor" xml:space="preserve">
+    <value>A predecessor from another plan is left out.</value>
+  </data>
+  <data name="Warning_LinkEndpointNotSynced" xml:space="preserve">
+    <value>A link is left out because one of the tasks is not sent.</value>
+  </data>
+  <data name="Warning_LinkToAncestor" xml:space="preserve">
+    <value>A link to the own summary task is left out.</value>
+  </data>
+  <data name="Warning_RelationBlocked" xml:space="preserve">
+    <value>OpenProject already has another relation between the two. It stays unchanged.</value>
+  </data>
+  <data name="Warning_StaleRelation" xml:space="preserve">
+    <value>A relation in OpenProject no longer exists in the plan. Please remove it there if needed.</value>
+  </data>
+  <data name="MSOPxPullButton" xml:space="preserve">
+    <value>Get</value>
+  </data>
+  <data name="MSOPxPullButton_Tip" xml:space="preserve">
+    <value>Take over status and progress from OpenProject</value>
+  </data>
+  <data name="PullTitle" xml:space="preserve">
+    <value>Get from {0}</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Take over</value>
+  </data>
+  <data name="Column_InPlan" xml:space="preserve">
+    <value>In the plan</value>
+  </data>
+  <data name="Progress" xml:space="preserve">
+    <value>Progress: {0} %</value>
+  </data>
+  <data name="StatusValue" xml:space="preserve">
+    <value>Status: {0}</value>
+  </data>
+  <data name="PullFound" xml:space="preserve">
+    <value>{0} changes. Nothing has been taken over yet.</value>
+  </data>
+  <data name="ProgressMeaning" xml:space="preserve">
+    <value>OpenProject calculates progress from work or status, Project from duration. The same number may mean something different.</value>
+  </data>
+  <data name="NothingToPull" xml:space="preserve">
+    <value>Status and progress are up to date.</value>
+  </data>
+  <data name="Pulled" xml:space="preserve">
+    <value>{0} changes taken over. Ctrl+Z in Project undoes them in one step.</value>
+  </data>
+  <data name="WouldMoveDates" xml:space="preserve">
+    <value>Would move dates: at 0 % the task loses its actual start.</value>
+  </data>
+  <data name="PullUndone" xml:space="preserve">
+    <value>Nothing was taken over, because dates would have moved. {0} rows are now deselected. You can take over the rest.</value>
+  </data>
+  <data name="UndoLabel" xml:space="preserve">
+    <value>MSOPx: get from OpenProject</value>
+  </data>
+  <data name="ShowLog" xml:space="preserve">
+    <value>Show log file</value>
+  </data>
+</root>

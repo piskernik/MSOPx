@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+
+namespace MSOPx.Core
+{
+    /// <summary>The open plan, read by the Project adapter.</summary>
+    public sealed class PlanSnapshot
+    {
+        public List<PlanTask> Tasks { get; } = new List<PlanTask>();
+        public List<PlanLink> Links { get; } = new List<PlanLink>();
+
+        /// <summary>Working minutes per day as set in the plan options.</summary>
+        public int MinutesPerDay { get; set; } = 480;
+    }
+
+    public sealed class PlanTask
+    {
+        public Guid Guid { get; set; }
+        public Guid? ParentGuid { get; set; }
+        public string Name { get; set; } = "";
+        public bool IsSummary { get; set; }
+        public bool IsMilestone { get; set; }
+        public bool IsActive { get; set; } = true;
+        public DateTime? Start { get; set; }
+        public DateTime? Finish { get; set; }
+
+        /// <summary>Working duration, the base for lags given in percent.</summary>
+        public double DurationMinutes { get; set; }
+
+        public int PercentComplete { get; set; }
+
+        /// <summary>Text30 by default.</summary>
+        public string? WorkPackageIdText { get; set; }
+
+        /// <summary>Text28 by default, see <see cref="SyncState"/>.</summary>
+        public string? SyncStateText { get; set; }
+
+        /// <summary>Text29 by default.</summary>
+        public string? StatusText { get; set; }
+    }
+
+    public enum LinkType
+    {
+        FinishToStart,
+        StartToStart,
+        FinishToFinish,
+        StartToFinish,
+    }
+
+    public enum LagKind
+    {
+        /// <summary>Working minutes.</summary>
+        Working,
+
+        /// <summary>Elapsed minutes, 1440 per day.</summary>
+        Elapsed,
+
+        /// <summary>Percent of the predecessor's duration.</summary>
+        Percent,
+    }
+
+    public sealed class PlanLink
+    {
+        public Guid PredecessorGuid { get; set; }
+        public Guid SuccessorGuid { get; set; }
+        public LinkType Type { get; set; }
+        public LagKind LagKind { get; set; }
+
+        /// <summary>Unit depends on <see cref="LagKind"/>.</summary>
+        public double Lag { get; set; }
+
+        /// <summary>The predecessor lives in another plan.</summary>
+        public bool IsExternal { get; set; }
+    }
+
+    /// <summary>OpenProject type ids chosen in the connect dialog.</summary>
+    public sealed class TypeMapping
+    {
+        public TypeMapping(int taskTypeId, int milestoneTypeId, int summaryTypeId)
+        {
+            TaskTypeId = taskTypeId;
+            MilestoneTypeId = milestoneTypeId;
+            SummaryTypeId = summaryTypeId;
+        }
+
+        public int TaskTypeId { get; }
+        public int MilestoneTypeId { get; }
+        public int SummaryTypeId { get; }
+    }
+}
