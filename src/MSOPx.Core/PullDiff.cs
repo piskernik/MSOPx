@@ -202,6 +202,13 @@ namespace MSOPx.Core
             return changes;
         }
 
+        /// <summary>
+        /// How many tasks have values from OpenProject that can be taken over, and that sending may overwrite.
+        /// </summary>
+        public static int CountToPullFirst(PlanSnapshot plan, RemoteSnapshot remote, SyncOptions options) =>
+            ComputeChanges(plan, remote, options).Where(c => c.CanApply && !options.Settings.OpenProjectWins.Contains(c.Field)
+                && (c.Field != PlanField.Effort || options.SendEffort)).Select(c => c.Task.Guid).Distinct().Count();
+
         /// <summary>What to store in the task once the changes, all of this task, are part of the plan.</summary>
         public static string StateAfter(PlanTask task, IEnumerable<PullChange> taken)
         {

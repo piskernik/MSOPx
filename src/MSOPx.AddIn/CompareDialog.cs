@@ -114,6 +114,13 @@ namespace MSOPx.AddIn
                 + (wins.Length == 0 ? "" : Environment.NewLine + Texts.Format("NoteOpenProjectWins", wins));
         }
 
+        /// <summary>Tells that people cannot be taken over before they have a resource. Empty if all have one.</summary>
+        protected string PeopleNote()
+        {
+            int count = MissingPeople.CountAssigned(_plan, _remote, _options);
+            return count == 0 ? "" : Environment.NewLine + Texts.Count("PeopleWithoutResource", count);
+        }
+
         protected static string Lines(IEnumerable<string> lines) => string.Join(Environment.NewLine, lines);
 
         /// <summary>Adds a row. Without a check box if it cannot be selected.</summary>

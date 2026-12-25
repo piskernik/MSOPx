@@ -119,6 +119,25 @@ namespace MSOPx.OpenProject
                 p.Text("_type") == "Group" ? "groups" : p.Text("_type") == "PlaceholderUser" ? "placeholder_users" : "users")).ToList();
         }
 
+        public async Task<IReadOnlyDictionary<int, int>> CountByAssigneeAsync(int projectId, CancellationToken cancellation = default)
+        {
+            JObject answer = await _api.GetAsync($"/workspaces/{projectId}/work_packages?pageSize=1&includeSubprojects=false"
+                + $"&groupBy=assignee&filters={Encode(new JArray())}", cancellation).ConfigureAwait(false);
+            var counts = new Dictionary<int, int>();
+            foreach (JObject group in (answer["groups"] as JArray ?? new JArray()).OfType<JObject>())
+            {
+                // The only links in the form of a list. The group of the unassigned has none.
+                string? href = (group.SelectToken("_links.valueLink[0]") as JObject)?.Text("href");
+                if (href != null && int.TryParse(href.Substring(href.LastIndexOf('/') + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out int id))
+                {
+                    counts[id] = group.Int("count") ?? 0;
+                }
+            }
+
+            return counts;
+        }
+
         public async Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
             CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null)
         {

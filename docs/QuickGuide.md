@@ -47,20 +47,21 @@ MSOPx uses three text fields of each task, `Text28` to `Text30` by default, and 
 
 ## Import an existing project
 
-1. Create a new, empty plan in Project and click **Get**. Connect the plan if asked to.
-2. MSOPx shows all work packages. Choose what the plan should contain and click **Import**. Parents and children are selected and cleared together.
-3. Save the plan. It holds the links to the work packages.
+1. Create a new, empty plan in Project and connect it.
+2. To include the assignees, click **Resources** and then **Create missing people** (see [Resources](#resources)).
+3. Click **Get**. MSOPx shows all work packages. Choose what the plan should contain and click **Import**. Parents and children are selected and cleared together.
+4. Save the plan. It holds the links to the work packages.
 
 The import takes over outline, dates, milestones, work, assignee, status, progress and relations of the type "follows". The import changes nothing in OpenProject. A work package gets the "MSP GUID" when you first send a change to it.
 
 - **Dates stay the same.** If Project would move a task, for example off a weekend, the task is scheduled manually.
-- **Assignees** are taken over only if the plan already has the resource and you have matched it under **Resources**. MSOPx does not create resources. You can also add and match them after the import, then **Get** offers the assignees.
+- **Assignees** are taken over only if they are matched to a resource under **Resources**. If any are missing, a note below the table says so. You can also create them after the import, then **Get** offers the assignees.
 - **Not selected by default** are work packages without dates and those that already belong to another plan. If you import the latter and send changes to them later, the other plan loses them.
 - **Undo:** Ctrl+Z removes the tasks from the plan. You can import again afterwards.
 
 ## Send
 
-If the project is also edited in OpenProject, click **Get** first. Otherwise **Send** overwrites the changes made there, unless you clear the conflicts.
+If tasks were changed in OpenProject, **Send** tells you. **Get first** then opens **Get** without sending anything. If you send anyway, MSOPx overwrites the changes made there, unless you clear the conflicts.
 
 1. Click **Send** in the ribbon. MSOPx shows all changes and writes nothing yet. If you only want to look, click **Close**.
 2. Clear the rows you do not want to transfer and click **Send** in the dialog.
@@ -94,6 +95,14 @@ When the work changes, OpenProject keeps the hours already done and recalculates
 
 1. Click **Resources** and choose the user in OpenProject for each resource. If the names are equal, MSOPx makes a suggestion that you can enter with **Use suggestions**.
 2. Click **Save** and save the plan.
+
+**Create missing people** saves you from adding resources by hand, even in an empty plan. Choose who gets a resource. To help you decide, it shows how many work packages are assigned to each person. The resources are created only when you click **Save**, and are matched right away.
+
+- Groups and placeholders are not selected by default.
+- If an unmatched resource of the same name exists, MSOPx does not create a second one. Match it with **Use suggestions**.
+- If two people have the same name, the number from OpenProject is added, for example "Anna Muster (#21)". MSOPx replaces characters that Project does not allow.
+- You enter the standard rate yourself. It is only needed for the earned value.
+- **Ctrl+Z** removes the new resources again.
 
 From then on, **Send** sets the user as assignee.
 

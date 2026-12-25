@@ -446,4 +446,45 @@ public class PullChangeTests
         Assert.Equal(PlanField.Effort, Assert.Single(PullDiff.FindCulprits(changes, new HashSet<Guid> { _task.Guid })).Field);
         Assert.Equal(PlanField.Effort, Assert.Single(PullDiff.FindCulprits(changes, new HashSet<Guid> { Guid.NewGuid() })).Field);
     }
+
+    private int ToPullFirst() => PullDiff.CountToPullFirst(_w.Plan, _w.Remote, _w.Options);
+
+    [Theory, MemberData(nameof(Fields))]
+    public void Task_changed_in_openproject_counts_once_before_sending(PlanField field)
+    {
+        Assert.Equal(0, ToPullFirst());
+        ChangePlan(field);
+        Assert.Equal(0, ToPullFirst());
+        ChangeRemote(field);
+        Wp.Subject = "Renamed as well";
+        Assert.Equal(1, ToPullFirst());
+    }
+
+    [Theory, MemberData(nameof(Fields))]
+    public void Fields_that_sending_leaves_alone_do_not_count(PlanField field)
+    {
+        ChangeRemote(field);
+        _w.Options.Settings.OpenProjectWins.Add(field);
+        Assert.Equal(0, ToPullFirst());
+        _w.Options.Settings.OpenProjectWins.Clear();
+        _w.Options.Settings.Off.Add(field);
+        Assert.Equal(0, ToPullFirst());
+    }
+
+    [Fact]
+    public void Effort_that_cannot_be_sent_does_not_count()
+    {
+        ChangeRemote(PlanField.Effort);
+        _w.Options.SendEffort = false;
+        Assert.Equal(0, ToPullFirst());
+    }
+
+    [Fact]
+    public void Changes_that_can_only_be_reported_do_not_count()
+    {
+        ChangeRemote(PlanField.Dates);
+        _task.HasStarted = true;
+        Assert.False(Assert.Single(Pull()).CanApply);
+        Assert.Equal(0, ToPullFirst());
+    }
 }

@@ -287,6 +287,34 @@ namespace MSOPx.AddIn
                 .Where(r => r != null && r.Type == MSProject.PjResourceTypes.pjResourceTypeWork)
                 .Select(r => new KeyValuePair<Guid, string>(Guid.Parse(r.Guid), r.Name ?? "")).ToList();
 
+        /// <summary>Creates work resources with the default values of Project, all of them or none. One step to undo.</summary>
+        public static IReadOnlyList<Guid> CreateResources(MSProject.Project project, IEnumerable<string> names, string undoLabel)
+        {
+            MSProject.Application application = project.Application;
+            var created = new List<Guid>();
+            bool completed = false;
+            application.OpenUndoTransaction(undoLabel);
+            try
+            {
+                foreach (string name in names)
+                {
+                    created.Add(Guid.Parse(project.Resources.Add(name).Guid));
+                }
+
+                completed = true;
+            }
+            finally
+            {
+                application.CloseUndoTransaction();
+                if (!completed && created.Count > 0)
+                {
+                    application.EditUndo();
+                }
+            }
+
+            return created;
+        }
+
         public void Store(Guid taskGuid, int workPackageId, string syncState)
         {
             MSProject.Task task = TaskOf(taskGuid);

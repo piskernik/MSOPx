@@ -768,7 +768,7 @@ Nein: Die Vorgänge gelten als neu, „Senden“ würde neue Arbeitspakete anleg
     <value>„Senden“ trägt den gewählten Benutzer als zugewiesene Person ein. Ressourcen ohne Benutzer ändern in OpenProject nichts. Speichere danach den Plan.</value>
   </data>
   <data name="NoResources" xml:space="preserve">
-    <value>Der Plan enthält keine Arbeitsressourcen.</value>
+    <value>Der Plan enthält noch keine Arbeitsressourcen. Mit „Fehlende Personen anlegen“ übernimmst du sie aus OpenProject.</value>
   </data>
   <data name="Setting_Name" xml:space="preserve">
     <value>Name</value>
@@ -977,5 +977,80 @@ Option ausschalten?</value>
   </data>
   <data name="Earned_StatusDatePast" xml:space="preserve">
     <value>Earned Value: Das Statusdatum liegt in der Vergangenheit. Der Fortschritt ist trotzdem der heutige.</value>
+  </data>
+  <data name="AddPeople" xml:space="preserve">
+    <value>Fehlende Personen anlegen …</value>
+  </data>
+  <data name="PeopleTitle" xml:space="preserve">
+    <value>Ressourcen anlegen</value>
+  </data>
+  <data name="PeopleAdd" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="PeopleHint" xml:space="preserve">
+    <value>Wähle, wer als Ressource in den Plan kommt. Angelegt wird erst, wenn du danach auf „Speichern“ klickst. Fett gesetzte Namen weichen von OpenProject ab.</value>
+  </data>
+  <data name="PeopleNamesakes" xml:space="preserve">
+    <value>{0} Personen fehlen hier, weil es im Plan schon eine gleichnamige Ressource gibt. Ordne diese zu, zum Beispiel mit „Vorschläge übernehmen“.</value>
+  </data>
+  <data name="PeopleNamesakes_One" xml:space="preserve">
+    <value>1 Person fehlt hier, weil es im Plan schon eine gleichnamige Ressource gibt. Ordne diese zu, zum Beispiel mit „Vorschläge übernehmen“.</value>
+  </data>
+  <data name="PeopleComplete" xml:space="preserve">
+    <value>Alle zuweisbaren Personen aus OpenProject haben eine Ressource.</value>
+  </data>
+  <data name="PeopleChosen" xml:space="preserve">
+    <value>{0} neue Ressourcen. Angelegt werden sie mit „Speichern“.</value>
+  </data>
+  <data name="PeopleChosen_One" xml:space="preserve">
+    <value>1 neue Ressource. Angelegt wird sie mit „Speichern“.</value>
+  </data>
+  <data name="WillBeCreated" xml:space="preserve">
+    <value>wird angelegt</value>
+  </data>
+  <data name="ResourcesUndoLabel" xml:space="preserve">
+    <value>MSOPx: Ressourcen anlegen</value>
+  </data>
+  <data name="ResourcesCreated" xml:space="preserve">
+    <value>{0} Ressourcen angelegt und zugeordnet. „Holen“ übernimmt diese Personen jetzt. Trage für Earned Value noch die Standardsätze in der Ansicht „Ressource: Tabelle“ ein. Speichere danach den Plan.</value>
+  </data>
+  <data name="ResourcesCreated_One" xml:space="preserve">
+    <value>1 Ressource angelegt und zugeordnet. „Holen“ übernimmt diese Person jetzt. Trage für Earned Value noch den Standardsatz in der Ansicht „Ressource: Tabelle“ ein. Speichere danach den Plan.</value>
+  </data>
+  <data name="PeopleWithoutResource" xml:space="preserve">
+    <value>{0} zugewiesene Personen haben keine Ressource im Plan und werden nicht übernommen. Unter „Ressourcen“ kannst du sie anlegen oder zuordnen.</value>
+  </data>
+  <data name="PeopleWithoutResource_One" xml:space="preserve">
+    <value>1 zugewiesene Person hat keine Ressource im Plan und wird nicht übernommen. Unter „Ressourcen“ kannst du sie anlegen oder zuordnen.</value>
+  </data>
+  <data name="Column_Person" xml:space="preserve">
+    <value>Person in OpenProject</value>
+  </data>
+  <data name="Column_Kind" xml:space="preserve">
+    <value>Art</value>
+  </data>
+  <data name="Column_WorkPackages" xml:space="preserve">
+    <value>Arbeitspakete</value>
+  </data>
+  <data name="Column_NewResource" xml:space="preserve">
+    <value>Neue Ressource</value>
+  </data>
+  <data name="Kind_users" xml:space="preserve">
+    <value>Benutzer</value>
+  </data>
+  <data name="Kind_groups" xml:space="preserve">
+    <value>Gruppe</value>
+  </data>
+  <data name="Kind_placeholder_users" xml:space="preserve">
+    <value>Platzhalter</value>
+  </data>
+  <data name="PullFirst" xml:space="preserve">
+    <value>Zuerst holen</value>
+  </data>
+  <data name="ChangedInOpenProject" xml:space="preserve">
+    <value>Achtung: {0} Vorgänge wurden in OpenProject geändert. Senden kann das überschreiben. „Zuerst holen“ zeigt die Änderungen, ohne etwas zu senden.</value>
+  </data>
+  <data name="ChangedInOpenProject_One" xml:space="preserve">
+    <value>Achtung: 1 Vorgang wurde in OpenProject geändert. Senden kann das überschreiben. „Zuerst holen“ zeigt die Änderung, ohne etwas zu senden.</value>
   </data>
 </root>

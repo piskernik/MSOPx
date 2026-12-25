@@ -28,6 +28,9 @@ namespace MSOPx.OpenProject
         /// <summary>Users, groups and placeholders that can be assigned in the project.</summary>
         Task<IReadOnlyList<RemotePrincipal>> GetAssigneesAsync(int projectId, CancellationToken cancellation = default);
 
+        /// <summary>Number of work packages by the id of the assignee, without the unassigned. A single request.</summary>
+        Task<IReadOnlyDictionary<int, int>> CountByAssigneeAsync(int projectId, CancellationToken cancellation = default);
+
         /// <summary>Loads everything the diff needs except the assignees. Holidays are loaded for the given range only.</summary>
         /// <param name="progress">Called on any thread, once per page of work packages. They take most of the time.</param>
         Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,

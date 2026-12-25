@@ -768,7 +768,7 @@ No: the tasks count as new, "Send" would create new work packages. Choose this i
     <value>"Send" sets the chosen user as assignee. Resources without a user change nothing in OpenProject. Save the plan afterwards.</value>
   </data>
   <data name="NoResources" xml:space="preserve">
-    <value>The plan has no work resources.</value>
+    <value>The plan has no work resources yet. Use “Create missing people” to take them over from OpenProject.</value>
   </data>
   <data name="Setting_Name" xml:space="preserve">
     <value>Name</value>
@@ -977,5 +977,80 @@ Switch the option off?</value>
   </data>
   <data name="Earned_StatusDatePast" xml:space="preserve">
     <value>Earned value: the status date is in the past. The progress is the current one nevertheless.</value>
+  </data>
+  <data name="AddPeople" xml:space="preserve">
+    <value>Create missing people…</value>
+  </data>
+  <data name="PeopleTitle" xml:space="preserve">
+    <value>Create resources</value>
+  </data>
+  <data name="PeopleAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="PeopleHint" xml:space="preserve">
+    <value>Choose who becomes a resource in the plan. They are created only when you click “Save” in the next step. Names in bold differ from OpenProject.</value>
+  </data>
+  <data name="PeopleNamesakes" xml:space="preserve">
+    <value>{0} people are not offered because the plan has a resource of the same name. Match it instead, for example with “Use suggestions”.</value>
+  </data>
+  <data name="PeopleNamesakes_One" xml:space="preserve">
+    <value>1 person is not offered because the plan has a resource of the same name. Match it instead, for example with “Use suggestions”.</value>
+  </data>
+  <data name="PeopleComplete" xml:space="preserve">
+    <value>Everybody who can be assigned in OpenProject has a resource.</value>
+  </data>
+  <data name="PeopleChosen" xml:space="preserve">
+    <value>{0} new resources. They are created when you click “Save”.</value>
+  </data>
+  <data name="PeopleChosen_One" xml:space="preserve">
+    <value>1 new resource. It is created when you click “Save”.</value>
+  </data>
+  <data name="WillBeCreated" xml:space="preserve">
+    <value>will be created</value>
+  </data>
+  <data name="ResourcesUndoLabel" xml:space="preserve">
+    <value>MSOPx: create resources</value>
+  </data>
+  <data name="ResourcesCreated" xml:space="preserve">
+    <value>{0} resources created and matched. “Get” now takes over these people. For the earned value, enter their standard rates in the Resource Sheet. Save the plan afterwards.</value>
+  </data>
+  <data name="ResourcesCreated_One" xml:space="preserve">
+    <value>1 resource created and matched. “Get” now takes over this person. For the earned value, enter the standard rate in the Resource Sheet. Save the plan afterwards.</value>
+  </data>
+  <data name="PeopleWithoutResource" xml:space="preserve">
+    <value>{0} assigned people have no resource in the plan and are not taken over. You can create or match them under “Resources”.</value>
+  </data>
+  <data name="PeopleWithoutResource_One" xml:space="preserve">
+    <value>1 assigned person has no resource in the plan and is not taken over. You can create or match it under “Resources”.</value>
+  </data>
+  <data name="Column_Person" xml:space="preserve">
+    <value>Person in OpenProject</value>
+  </data>
+  <data name="Column_Kind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="Column_WorkPackages" xml:space="preserve">
+    <value>Work packages</value>
+  </data>
+  <data name="Column_NewResource" xml:space="preserve">
+    <value>New resource</value>
+  </data>
+  <data name="Kind_users" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="Kind_groups" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="Kind_placeholder_users" xml:space="preserve">
+    <value>Placeholder</value>
+  </data>
+  <data name="PullFirst" xml:space="preserve">
+    <value>Get first</value>
+  </data>
+  <data name="ChangedInOpenProject" xml:space="preserve">
+    <value>Caution: {0} tasks were changed in OpenProject. Sending may overwrite this. “Get first” shows the changes without sending anything.</value>
+  </data>
+  <data name="ChangedInOpenProject_One" xml:space="preserve">
+    <value>Caution: 1 task was changed in OpenProject. Sending may overwrite this. “Get first” shows the change without sending anything.</value>
   </data>
 </root>

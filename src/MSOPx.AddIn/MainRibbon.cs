@@ -40,13 +40,15 @@ namespace MSOPx.AddIn
 
         public void OnConnectClick(Office.IRibbonControl control) => Run(project => Connect(project));
 
-        public void OnSendClick(Office.IRibbonControl control) => Run(project => Compare(project,
-            (settings, token) => new SyncDialog(project, settings, token)));
+        public void OnSendClick(Office.IRibbonControl control) => Run(project =>
+        {
+            if (Compare(project, (settings, token) => new SyncDialog(project, settings, token)) == SyncDialog.PullFirstResult)
+            {
+                Pull(project);
+            }
+        });
 
-        public void OnPullClick(Office.IRibbonControl control) => Run(project => Compare(project,
-            (settings, token) => project.Tasks.Count == 0
-                ? new ImportDialog(project, settings, token)
-                : (CompareDialog)new PullDialog(project, settings, token)));
+        public void OnPullClick(Office.IRibbonControl control) => Run(Pull);
 
         public void OnResourcesClick(Office.IRibbonControl control) => Run(project => Compare(project,
             (settings, token) => new ResourceDialog(project, settings, token)));
@@ -79,6 +81,10 @@ namespace MSOPx.AddIn
             Process.Start(address.AbsoluteUri)?.Dispose();
         });
 
+        private static void Pull(MSProject.Project project) => Compare(project, (settings, token) => project.Tasks.Count == 0
+            ? new ImportDialog(project, settings, token)
+            : (CompareDialog)new PullDialog(project, settings, token));
+
         private static bool Connect(MSProject.Project project)
         {
             using (var dialog = new ConnectDialog(project))
@@ -87,7 +93,7 @@ namespace MSOPx.AddIn
             }
         }
 
-        private static void Compare(MSProject.Project project, Func<ConnectionSettings, string, Form> create)
+        private static DialogResult Compare(MSProject.Project project, Func<ConnectionSettings, string, Form> create)
         {
             ConnectionSettings settings = ConnectionSettings.Read(project);
             string token = settings == null ? null : TokenStore.Read(settings.Url);
@@ -96,7 +102,7 @@ namespace MSOPx.AddIn
                 // Not connected yet, or the plan comes from another computer.
                 if (!Connect(project))
                 {
-                    return;
+                    return DialogResult.Cancel;
                 }
 
                 settings = ConnectionSettings.Read(project);
@@ -109,10 +115,10 @@ namespace MSOPx.AddIn
                 {
                     // Guessing could overwrite what the user wanted to protect.
                     Show(Texts.Get("SettingsUnreadable"), MessageBoxIcon.Warning);
-                    return;
+                    return DialogResult.Cancel;
                 }
 
-                dialog.ShowDialog(new ProjectWindow());
+                return dialog.ShowDialog(new ProjectWindow());
             }
         }
 

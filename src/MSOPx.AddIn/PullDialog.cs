@@ -110,7 +110,8 @@ namespace MSOPx.AddIn
                 : Texts.Count("PullFound", count) + (notSelected > 0 ? " " + Texts.Count("PullNotSelected", notSelected) : "")
                     + (_items.Any(i => i.OldPercent != i.NewPercent) ? Environment.NewLine + Texts.Get("ProgressMeaning") : "");
             int added = _missing.Rows.Count(r => r.Reason == SyncAction.NewInOpenProject);
-            Message += (added > 0 ? Environment.NewLine + Texts.Count("NewNotInPlan", added) : "") + SettingsNote(f => f != PlanField.Type && f != PlanField.Relations);
+            Message += (added > 0 ? Environment.NewLine + Texts.Count("NewNotInPlan", added) : "") + PeopleNote()
+                + SettingsNote(f => f != PlanField.Type && f != PlanField.Relations);
             if (NeedsTimeEntries)
             {
                 Message += string.Concat(EarnedValueCheck.Compute(Plan, Remote, Options)

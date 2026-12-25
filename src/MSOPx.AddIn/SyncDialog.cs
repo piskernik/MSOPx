@@ -18,32 +18,40 @@ namespace MSOPx.AddIn
         private readonly CheckBox _showOutside;
         private readonly Button _selectAll;
         private readonly Button _unlink;
+        private readonly Button _pullFirst;
         private readonly Button _send;
+        private int _changedInOpenProject;
         private SyncPlan _syncPlan;
         private IReadOnlyList<PreviewRow> _rows = new PreviewRow[0];
         private Dictionary<int, string> _userNames = new Dictionary<int, string>();
+
+        /// <summary>The user wants to take over the changes made in OpenProject first. Nothing was sent.</summary>
+        public const DialogResult PullFirstResult = DialogResult.Retry;
 
         public SyncDialog(MSProject.Project project, ConnectionSettings settings, string token)
             : this(project, settings, token, new CheckBox { Name = "ShowOutside", AutoSize = true, Visible = false },
                 new Button { Name = "SelectAll", Text = Texts.Get("SelectAll"), AutoSize = true, Visible = false },
                 new Button { Name = "Unlink", Text = Texts.Get("Unlink"), AutoSize = true },
+                new Button { Name = "PullFirst", Text = Texts.Get("PullFirst"), AutoSize = true, Visible = false },
                 new Button { Name = "Send", Text = Texts.Get("Send"), AutoSize = true })
         {
         }
 
         private SyncDialog(MSProject.Project project, ConnectionSettings settings, string token, CheckBox showOutside,
-            Button selectAll, Button unlink, Button send)
+            Button selectAll, Button unlink, Button pullFirst, Button send)
             : base(project, settings, token, "SendTitle", true,
                 new[] { ("Action", 12), ("Task", 22), ("Old", 20), ("New", 22), ("Warning", 24), ("Result", 20) },
-                showOutside, selectAll, unlink, send)
+                showOutside, selectAll, unlink, pullFirst, send)
         {
             _showOutside = showOutside;
             _selectAll = selectAll;
             _unlink = unlink;
+            _pullFirst = pullFirst;
             _send = send;
             Grid.Columns["Result"].Visible = false;
             UpdateButtons();
             _send.Click += async (s, e) => await RunAsync(SendAsync);
+            _pullFirst.Click += (s, e) => DialogResult = PullFirstResult;
             _unlink.Click += (s, e) => Unlink();
             _selectAll.Click += (s, e) => FillGrid(SelectAllRows);
             _showOutside.CheckedChanged += (s, e) => FillGrid(ShowOutside);
@@ -62,6 +70,8 @@ namespace MSOPx.AddIn
             {
                 _showOutside.Enabled = idle;
                 _selectAll.Enabled = idle && _syncPlan != null;
+                _pullFirst.Enabled = idle;
+                _pullFirst.Visible = _syncPlan != null && _changedInOpenProject > 0;
                 _unlink.Enabled = idle && MissingRows().Any();
                 _send.Enabled = idle && _syncPlan != null
                     && (SelectedRows<PreviewRow>().Any() || _syncPlan.StateUpdates.Count > 0);
@@ -119,7 +129,9 @@ namespace MSOPx.AddIn
 
             int writing = rows.Count(r => r.CanSelect), takenOver = rows.Count(r => r.CanSelect && !r.SelectedByDefault);
             _selectAll.Visible = takenOver > 0;
-            Message = (writing > 0 ? Texts.Count("ChangesFound", writing)
+            _changedInOpenProject = PullDiff.CountToPullFirst(Plan, Remote, Options);
+            Message = (_changedInOpenProject > 0 ? Texts.Count("ChangedInOpenProject", _changedInOpenProject) + Environment.NewLine : "")
+                + (writing > 0 ? Texts.Count("ChangesFound", writing)
                     : Texts.Get(rows.Length > 0 ? "OnlyNotices" : "NoChanges"))
                 + (takenOver > 0 ? Environment.NewLine + Texts.Count("TakenOver", takenOver) : "")
                 + SettingsNote(f => f != PlanField.Progress && f != PlanField.Status);

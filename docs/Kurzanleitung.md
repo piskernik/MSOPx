@@ -47,20 +47,21 @@ MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`, u
 
 ## Ein bestehendes Projekt importieren
 
-1. Lege in Project einen neuen, leeren Plan an und klicke auf **Holen**. Verbinde den Plan, falls nötig.
-2. MSOPx zeigt alle Arbeitspakete. Wähle aus, was in den Plan soll, und klicke auf **Importieren**. Übergeordnete und untergeordnete Zeilen werden zusammen aus- und abgewählt.
-3. Speichere den Plan. In ihm stehen die Verknüpfungen zu den Arbeitspaketen.
+1. Lege in Project einen neuen, leeren Plan an und verbinde ihn.
+2. Sollen die zugewiesenen Personen mitkommen, klicke auf **Ressourcen** und dann auf **Fehlende Personen anlegen** (siehe [Ressourcen](#ressourcen)).
+3. Klicke auf **Holen**. MSOPx zeigt alle Arbeitspakete. Wähle aus, was in den Plan soll, und klicke auf **Importieren**. Übergeordnete und untergeordnete Zeilen werden zusammen aus- und abgewählt.
+4. Speichere den Plan. In ihm stehen die Verknüpfungen zu den Arbeitspaketen.
 
 Übernommen werden Gliederung, Termine, Meilensteine, Aufwand, zugewiesene Person, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nichts. Die „MSP GUID“ bekommt ein Arbeitspaket erst, wenn du zum ersten Mal eine Änderung daran sendest.
 
 - **Termine bleiben gleich.** Würde Project einen Vorgang verschieben, zum Beispiel vom Wochenende weg, wird er manuell geplant.
-- **Personen** übernimmt MSOPx nur, wenn es die Ressource im Plan schon gibt und du sie unter **Ressourcen** zugeordnet hast. MSOPx legt keine Ressourcen an. Du kannst sie auch nach dem Import anlegen und zuordnen, dann bietet **Holen** die Personen an.
+- **Personen** übernimmt MSOPx nur, wenn ihnen unter **Ressourcen** eine Ressource zugeordnet ist. Fehlen welche, steht das unter der Tabelle. Du kannst sie auch nach dem Import anlegen, dann bietet **Holen** die Personen an.
 - **Nicht vorausgewählt** sind Arbeitspakete ohne Termine und solche, die schon zu einem anderen Plan gehören. Übernimmst du Letztere und sendest später Änderungen daran, verliert der andere Plan die Zuordnung.
 - **Rückgängig:** Strg+Z entfernt die Vorgänge aus dem Plan. Danach kannst du neu importieren.
 
 ## Senden
 
-Wird das Projekt auch in OpenProject bearbeitet, klicke zuerst auf **Holen**. Sonst überschreibt **Senden** die Änderungen von dort, außer du wählst die Konflikte ab.
+Wurden Vorgänge in OpenProject geändert, weist **Senden** darauf hin. **Zuerst holen** öffnet dann **Holen**, ohne etwas zu senden. Sendest du trotzdem, überschreibt MSOPx die Änderungen von dort, außer du wählst die Konflikte ab.
 
 1. Klicke im Menüband auf **Senden**. MSOPx zeigt alle Änderungen und schreibt noch nichts. Willst du nur nachsehen, klicke auf **Schließen**.
 2. Wähle ab, was nicht übertragen werden soll, und klicke im Dialog auf **Senden**.
@@ -94,6 +95,14 @@ OpenProject lässt bei geändertem Aufwand die schon geleisteten Stunden stehen 
 
 1. Klicke auf **Ressourcen** und wähle zu jeder Ressource den Benutzer in OpenProject. Bei gleichem Namen macht MSOPx einen Vorschlag, den du mit **Vorschläge übernehmen** einträgst.
 2. Klicke auf **Speichern** und speichere den Plan.
+
+**Fehlende Personen anlegen** erspart dir das Anlegen von Hand, auch in einem leeren Plan. Wähle aus, wer eine Ressource bekommt. Als Hilfe siehst du, wie viele Arbeitspakete jeder Person zugewiesen sind. Angelegt werden die Ressourcen erst mit **Speichern**, gleich mit der passenden Zuordnung.
+
+- Gruppen und Platzhalter sind nicht vorausgewählt.
+- Gibt es schon eine nicht zugeordnete Ressource mit gleichem Namen, legt MSOPx keine zweite an. Ordne sie mit **Vorschläge übernehmen** zu.
+- Heißen zwei Personen gleich, bekommt der Name die Nummer aus OpenProject dazu, zum Beispiel „Anna Muster (#21)“. Zeichen, die Project nicht erlaubt, ersetzt MSOPx.
+- Den Standardsatz trägst du selbst ein. Du brauchst ihn nur für Earned Value.
+- **Strg+Z** entfernt die neuen Ressourcen wieder.
 
 Ab dann trägt **Senden** den Benutzer als zugewiesene Person ein.
 

@@ -124,6 +124,29 @@ public class ReadTests
             (await server.Client().GetAssigneesAsync(8)).Select(p => (p.Id, p.Name, p.Kind)));
     }
 
+    [Fact]
+    public async Task Work_packages_are_counted_per_assignee_with_one_request()
+    {
+        var server = new FakeServer().On("GET", "/workspaces/8/work_packages", """
+            {"_type":"WorkPackageCollection","total":9,"groups":[
+              {"value":"U","count":3,"_links":{"valueLink":[{"href":"/api/v3/users/20"}]}},
+              {"value":"G","count":2,"_links":{"valueLink":[{"href":"/api/v3/groups/21"}]}},
+              {"value":null,"count":4,"_links":{"valueLink":[{"href":null}]}},
+              {"value":null,"count":0,"_links":{"valueLink":[]}}],"_embedded":{"elements":[]},"_links":{}}
+            """);
+        Assert.Equal(new Dictionary<int, int> { [20] = 3, [21] = 2 }, await server.Client().CountByAssigneeAsync(8));
+        string query = Assert.Single(server.Calls).PathAndQuery;
+        Assert.Contains("groupBy=assignee", query);
+        Assert.Contains("filters=[]", query);
+    }
+
+    [Fact]
+    public async Task Missing_groups_mean_no_counts()
+    {
+        var server = new FakeServer().On("GET", "/workspaces/8/work_packages", Json.List());
+        Assert.Empty(await server.Client().CountByAssigneeAsync(8));
+    }
+
     [Theory]
     [InlineData("P1DT8H", 32)]
     [InlineData("PT10H19M48S", 10.33)]

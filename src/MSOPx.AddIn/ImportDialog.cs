@@ -71,7 +71,7 @@ namespace MSOPx.AddIn
 
             Message = _plan.Rows.Count == 0 ? Texts.Get("NothingToImport")
                 : Texts.Count("ImportFound", _plan.Rows.Count, _plan.Rows.Count(r => r.SelectedByDefault))
-                    + Environment.NewLine + Texts.Get("ImportMeaning");
+                    + Environment.NewLine + Texts.Get("ImportMeaning") + PeopleNote();
         }
 
         /// <summary>Changes nothing in OpenProject. The links are in the plan.</summary>

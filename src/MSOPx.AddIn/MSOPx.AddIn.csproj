@@ -219,6 +219,7 @@
     <Compile Include="Log.cs" />
     <Compile Include="MainRibbon.cs" />
     <Compile Include="ProjectAdapter.cs" />
+    <Compile Include="PeopleDialog.cs" />
     <Compile Include="PullDialog.cs">
       <SubType>Form</SubType>
     </Compile>
