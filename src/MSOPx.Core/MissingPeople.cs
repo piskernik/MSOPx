@@ -59,13 +59,7 @@ namespace MSOPx.Core
                 string name = entry.Name;
                 if (!entry.HasNamesake)
                 {
-                    for (int i = 1; taken.Contains(name) || (i == 1 && twice.Contains(name)); i++)
-                    {
-                        string suffix = $" (#{entry.Person.Id}{(i == 1 ? "" : "-" + i)})";
-                        name = Cut(entry.Name, MaxNameLength - suffix.Length) + suffix;
-                    }
-
-                    taken.Add(name);
+                    name = UniqueName(name, entry.Person.Id, taken, twice.Contains(name));
                 }
 
                 result.Add(new MissingPerson(entry.Person, name, entry.HasNamesake));
@@ -93,14 +87,35 @@ namespace MSOPx.Core
                 return 0;
             }
 
-            var parents = new HashSet<int>(remote.WorkPackages.Where(w => w.ParentId != null).Select(w => w.ParentId!.Value));
             var known = new HashSet<int>(options.Assignees.Where(a => plan.Resources.ContainsKey(a.Key)).Select(a => a.Value));
-            return remote.WorkPackages.Where(w => w.AssigneeId != null && !parents.Contains(w.Id)).Select(w => w.AssigneeId!.Value)
-                .Distinct().Count(id => !known.Contains(id) && (remote.Assignees == null || remote.Assignees.Any(p => p.Id == id)));
+            return WorkPackagesByPerson(remote).Keys.Count(id => !known.Contains(id) && (remote.Assignees == null || remote.Assignees.Any(p => p.Id == id)));
+        }
+
+        /// <summary>Adds the id if the name is taken, and takes the result.</summary>
+        /// <param name="addId">Always add the id, because several people have this name.</param>
+        internal static string UniqueName(string name, int personId, ISet<string> taken, bool addId)
+        {
+            string unique = name;
+            for (int i = 1; taken.Contains(unique) || (i == 1 && addId); i++)
+            {
+                string suffix = $" (#{personId}{(i == 1 ? "" : "-" + i)})";
+                unique = Cut(name, MaxNameLength - suffix.Length) + suffix;
+            }
+
+            taken.Add(unique);
+            return unique;
+        }
+
+        /// <summary>Everybody who is assigned, with the number of work packages. Summaries do not count.</summary>
+        public static IReadOnlyDictionary<int, int> WorkPackagesByPerson(RemoteSnapshot remote)
+        {
+            var parents = new HashSet<int>(remote.WorkPackages.Where(w => w.ParentId != null).Select(w => w.ParentId!.Value));
+            return remote.WorkPackages.Where(w => w.AssigneeId != null && !parents.Contains(w.Id))
+                .GroupBy(w => w.AssigneeId!.Value).ToDictionary(g => g.Key, g => g.Count());
         }
 
         /// <summary>Measured: Project rejects control characters, square brackets and its list separator.</summary>
-        private static string CleanName(RemotePrincipal person, string listSeparator)
+        internal static string CleanName(RemotePrincipal person, string listSeparator)
         {
             string name = new string(person.Name.Select(c => char.IsControl(c) ? ' ' : c).ToArray())
                 .Replace('[', '(').Replace(']', ')');

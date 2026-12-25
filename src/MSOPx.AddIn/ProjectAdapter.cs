@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using MSOPx.Core;
 using MSOPx.OpenProject;
 using MSProject = Microsoft.Office.Interop.MSProject;
@@ -23,6 +25,10 @@ namespace MSOPx.AddIn
         private readonly MSProject.PjField _state;
         private readonly MSProject.PjField? _spent;
         private readonly Dictionary<Guid, int> _uniqueIds = new Dictionary<Guid, int>();
+
+        /// <summary>The resources created for people who had none, by the GUID that stands for them in the preview.</summary>
+        private readonly Dictionary<Guid, Guid> _created = new Dictionary<Guid, Guid>();
+
         private LinkLedger _ledger;
         private string _savedLedger;
         private LinkNumbers _numbersOfTasks;
@@ -298,7 +304,7 @@ namespace MSOPx.AddIn
             {
                 foreach (string name in names)
                 {
-                    created.Add(Guid.Parse(project.Resources.Add(name).Guid));
+                    created.Add(AddResource(project, name));
                 }
 
                 completed = true;
@@ -314,6 +320,24 @@ namespace MSOPx.AddIn
 
             return created;
         }
+
+        private static Guid AddResource(MSProject.Project project, string name) => Guid.Parse(project.Resources.Add(name).Guid);
+
+        /// <summary>Call within an undo transaction. Returns true if the plan was changed.</summary>
+        private bool CreatePeople(IReadOnlyDictionary<Guid, MissingPerson> people)
+        {
+            _created.Clear();
+            foreach (KeyValuePair<Guid, MissingPerson> person in people)
+            {
+                _created[person.Key] = AddResource(_project, person.Value.Name);
+            }
+
+            return people.Count > 0;
+        }
+
+        /// <summary>The resource in the plan, also for people who had none in the preview.</summary>
+        private Guid? InPlan(Guid? resource) =>
+            resource is Guid guid && _created.TryGetValue(guid, out Guid created) ? created : resource;
 
         public void Store(Guid taskGuid, int workPackageId, string syncState)
         {
@@ -382,11 +406,13 @@ namespace MSOPx.AddIn
         /// Takes over the values and adds the rows as new tasks, all as a single undo step. Dates change only where
         /// the user has chosen it. If anything else moves, everything is undone.
         /// </summary>
+        /// <param name="people">Gets a resource each, by the GUID used in the changes and rows.</param>
         /// <param name="mayPush">
         /// False: if the chosen dates move other tasks along, undo everything and return <see cref="PullResult.Pushed"/>.
         /// </param>
         public PullResult Apply(IReadOnlyList<PullItem> items, IReadOnlyList<PullChange> changes, ImportPlan import,
-            IReadOnlyList<ImportRow> rows, bool mayPush, string undoLabel)
+            IReadOnlyList<ImportRow> rows, IReadOnlyDictionary<Guid, MissingPerson> people, IReadOnlyList<RenamedPerson> renamed,
+            bool mayPush, string undoLabel)
         {
             NameSpentField();
             MSProject.Application application = _project.Application;
@@ -430,6 +456,13 @@ namespace MSOPx.AddIn
                     }
                 }
 
+                changed |= CreatePeople(people);
+                foreach (RenamedPerson person in renamed)
+                {
+                    changed = true;
+                    ResourceOf(person.Resource).Name = person.NewName;
+                }
+
                 // Less progress makes room for less effort, more progress needs the effort first.
                 changed |= Write(items.Where(i => i.NewPercent < i.OldPercent).ToList(), result);
                 PullChange[] values = changes.Where(c => c.Field != PlanField.Dates).ToArray();
@@ -468,6 +501,7 @@ namespace MSOPx.AddIn
                 if (completed)
                 {
                     SaveLedger();
+                    result.People = new Dictionary<Guid, Guid>(_created);
                 }
 
                 return result;
@@ -601,7 +635,7 @@ namespace MSOPx.AddIn
                         break;
                     case PlanField.Assignee:
                         double cost = ToDouble((object)task.ActualCost);
-                        if (!_writer.SetPerson(task, change.NewResource))
+                        if (!_writer.SetPerson(task, InPlan(change.NewResource)))
                         {
                             result.Reject(new[] { change }, "WouldLoseActualWork");
                         }
@@ -627,6 +661,9 @@ namespace MSOPx.AddIn
                 _project.Application.CalculateProject();
             }
         }
+
+        private MSProject.Resource ResourceOf(Guid guid) => _project.Resources.Cast<MSProject.Resource>()
+            .First(r => r != null && Guid.Parse(r.Guid) == guid);
 
         private MSProject.Task TaskOf(Guid guid) => _project.Tasks.UniqueID[_uniqueIds[guid]];
 
@@ -724,9 +761,17 @@ namespace MSOPx.AddIn
         /// Creates the rows as tasks, as a single undo step. Tasks are scheduled automatically. Where that
         /// would move the dates of OpenProject, the task is scheduled manually instead.
         /// </summary>
-        public ImportResult Import(ImportPlan import, IReadOnlyList<ImportRow> rows, string undoLabel)
+        /// <param name="people">Gets a resource each, by the GUID used in the rows.</param>
+        /// <param name="onStep">
+        /// Called several times a second with the number of tasks so far, and at the end with all of them. Project draws
+        /// until it has completed. If it throws, everything is undone.
+        /// </param>
+        public async Task<ImportResult> ImportAsync(ImportPlan import, IReadOnlyList<ImportRow> rows,
+            IReadOnlyDictionary<Guid, MissingPerson> people, string undoLabel, Func<int, Task> onStep)
         {
+            const int StepMilliseconds = 200, VisibleRows = 20;
             NameSpentField();
+            ShowTasks();
             MSProject.Application application = _project.Application;
             MSProject.PjCalculation calculation = application.Calculation;
             bool completed = false, changed = false;
@@ -734,8 +779,9 @@ namespace MSOPx.AddIn
             application.OpenUndoTransaction(undoLabel);
             try
             {
-                application.ScreenUpdating = false;
                 application.Calculation = MSProject.PjCalculation.pjManual;
+                changed = CreatePeople(people);
+                application.ScreenUpdating = false;
 
                 // Project starts no automatically scheduled task before the start of the plan.
                 if (rows.Min(r => r.Start) is DateTime first)
@@ -745,30 +791,83 @@ namespace MSOPx.AddIn
                 }
 
                 var parents = new HashSet<int?>(rows.Select(r => r.WorkPackage.ParentId));
+                IntPtr window = new MainRibbon.ProjectWindow().Handle;
+                Stopwatch watch = Stopwatch.StartNew();
                 foreach (ImportRow row in rows)
                 {
                     changed = true;
                     tasks[row.WorkPackage.Id] = Create(row, parents.Contains(row.WorkPackage.Id),
                         SetLevel(_project.Tasks.Add(row.Name), row.Level));
+                    if (watch.ElapsedMilliseconds >= StepMilliseconds || tasks.Count == rows.Count)
+                    {
+                        application.ScreenUpdating = true;
+                        // The row ends up at the top. The newest ones shall be seen below it.
+                        GoTo(Math.Max(1, tasks.Count - VisibleRows), null);
+                        await onStep(tasks.Count);
+
+                        // Meanwhile Project has only begun to draw again. That would leave an empty table until the next step.
+                        MainRibbon.ProjectWindow.Redraw(window);
+                        application.ScreenUpdating = false;
+                        watch.Restart();
+                    }
                 }
+
 
                 int failedLinks = AddLinks(import.Links, tasks).Refused;
                 int manual = KeepDates(import, rows);
                 int deviating = Finish(import, rows, tasks);
                 SaveLedger();
                 completed = true;
-                return new ImportResult(tasks.Count, manual, deviating, failedLinks);
+                return new ImportResult(tasks.Count, manual, deviating, failedLinks) { People = new Dictionary<Guid, Guid>(_created) };
             }
             finally
             {
                 application.Calculation = calculation;
                 application.ScreenUpdating = true;
+                if (completed)
+                {
+                    // Project can undo this too. As a step of its own it would hide the import from the user.
+                    GoTo(1, _project.ProjectStart);
+                }
+
                 application.CloseUndoTransaction();
                 if (changed && !completed)
                 {
                     LoadLedger();
                     application.EditUndo();
                 }
+            }
+        }
+
+        /// <summary>Shows the Gantt chart unless a view with a table of tasks is active.</summary>
+        private void ShowTasks()
+        {
+            try
+            {
+                var tables = new[] { MSProject.PjViewScreen.pjGantt, MSProject.PjViewScreen.pjTaskSheet, MSProject.PjViewScreen.pjTaskUsage };
+                string current = _project.CurrentView;
+                if (!_project.Views.Cast<MSProject.View>().Any(v => v.Name == current && v.Single && tables.Contains(v.Screen)))
+                {
+                    // By number, because the names depend on the language.
+                    _project.Application.ViewApplyEx(BuiltInView: MSProject.PjViewType.pjViewGantt);
+                }
+            }
+            catch (COMException error)
+            {
+                // Only the display is concerned.
+                Log.Write(error);
+            }
+        }
+
+        private void GoTo(int id, object date)
+        {
+            try
+            {
+                _project.Application.EditGoTo(id, date ?? Type.Missing);
+            }
+            catch (COMException error)
+            {
+                Log.Write(error);
             }
         }
 
@@ -866,7 +965,7 @@ namespace MSOPx.AddIn
 
             if (row.ResourceGuid != null)
             {
-                _writer.SetPerson(task, row.ResourceGuid);
+                _writer.SetPerson(task, InPlan(row.ResourceGuid));
             }
 
             var planTask = new PlanTask { Guid = Guid.Parse(task.Guid), IsSummary = isSummary };
@@ -1036,6 +1135,9 @@ namespace MSOPx.AddIn
         /// <summary>Null if no tasks were added.</summary>
         public ImportResult Import { get; set; }
 
+        /// <summary>The created resources by the GUID that stood for them before.</summary>
+        public IReadOnlyDictionary<Guid, Guid> People { get; set; } = new Dictionary<Guid, Guid>();
+
         public void Reject(IEnumerable<object> tags, string reason)
         {
             foreach (object tag in tags)
@@ -1064,5 +1166,8 @@ namespace MSOPx.AddIn
         public int Deviating { get; }
 
         public int FailedLinks { get; }
+
+        /// <summary>The created resources by the GUID that stood for them before.</summary>
+        public IReadOnlyDictionary<Guid, Guid> People { get; set; } = new Dictionary<Guid, Guid>();
     }
 }

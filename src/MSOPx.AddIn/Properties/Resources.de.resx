@@ -1018,10 +1018,10 @@ Option ausschalten?</value>
     <value>1 Ressource angelegt und zugeordnet. „Holen“ übernimmt diese Person jetzt. Trage für Earned Value noch den Standardsatz in der Ansicht „Ressource: Tabelle“ ein. Speichere danach den Plan.</value>
   </data>
   <data name="PeopleWithoutResource" xml:space="preserve">
-    <value>{0} zugewiesene Personen haben keine Ressource im Plan und werden nicht übernommen. Unter „Ressourcen“ kannst du sie anlegen oder zuordnen.</value>
+    <value>{0} zugewiesene Personen haben keine Ressource im Plan und werden nicht übernommen. „Fehlende Personen anlegen“ ergänzt sie.</value>
   </data>
   <data name="PeopleWithoutResource_One" xml:space="preserve">
-    <value>1 zugewiesene Person hat keine Ressource im Plan und wird nicht übernommen. Unter „Ressourcen“ kannst du sie anlegen oder zuordnen.</value>
+    <value>1 zugewiesene Person hat keine Ressource im Plan und wird nicht übernommen. „Fehlende Personen anlegen“ ergänzt sie.</value>
   </data>
   <data name="Column_Person" xml:space="preserve">
     <value>Person in OpenProject</value>
@@ -1052,5 +1052,65 @@ Option ausschalten?</value>
   </data>
   <data name="ChangedInOpenProject_One" xml:space="preserve">
     <value>Achtung: 1 Vorgang wurde in OpenProject geändert. Senden kann das überschreiben. „Zuerst holen“ zeigt die Änderung, ohne etwas zu senden.</value>
+  </data>
+  <data name="UseAsDefault" xml:space="preserve">
+    <value>Als Standard für alle Pläne verwenden</value>
+  </data>
+  <data name="ViewLabel" xml:space="preserve">
+    <value>Reihenfolge nach Ansicht</value>
+  </data>
+  <data name="NoView" xml:space="preserve">
+    <value>Ohne Ansicht (nach Nummer)</value>
+  </data>
+  <data name="GanttView" xml:space="preserve">
+    <value>{0} (Gantt)</value>
+  </data>
+  <data name="Import_NotInView" xml:space="preserve">
+    <value>Fehlt in der gewählten Ansicht und steht deshalb am Ende.</value>
+  </data>
+  <data name="NotInView" xml:space="preserve">
+    <value>⚠ {0} von {1} Arbeitspaketen fehlen in der gewählten Ansicht, zum Beispiel wegen eines Filters. Sie stehen am Ende ihrer Ebene und werden mit importiert, solange sie ausgewählt sind.</value>
+  </data>
+  <data name="NotInView_One" xml:space="preserve">
+    <value>⚠ 1 von {1} Arbeitspaketen fehlt in der gewählten Ansicht, zum Beispiel wegen eines Filters. Es steht am Ende seiner Ebene und wird mit importiert, solange es ausgewählt ist.</value>
+  </data>
+  <data name="ViewsUnavailable" xml:space="preserve">
+    <value>Die Ansichten des Projekts lassen sich nicht laden. Die Reihenfolge richtet sich nach der Nummer.</value>
+  </data>
+  <data name="ImportProgress" xml:space="preserve">
+    <value>{0} von {1} Vorgängen angelegt …</value>
+  </data>
+  <data name="ImportFinishing" xml:space="preserve">
+    <value>{1} Vorgänge angelegt. Beziehungen und Termine folgen …</value>
+  </data>
+  <data name="ImportCancelled" xml:space="preserve">
+    <value>Abgebrochen. Der Plan ist wieder leer.</value>
+  </data>
+  <data name="PeopleHintHere" xml:space="preserve">
+    <value>Wähle, wer als Ressource in den Plan kommt. Angelegt wird erst zusammen mit den gewählten Zeilen. Fett gesetzte Namen weichen von OpenProject ab.</value>
+  </data>
+  <data name="PeopleToMap" xml:space="preserve">
+    <value>{0} Personen haben im Plan schon eine gleichnamige Ressource. Ordne diese unter „Ressourcen“ zu.</value>
+  </data>
+  <data name="PeopleToMap_One" xml:space="preserve">
+    <value>1 Person hat im Plan schon eine gleichnamige Ressource. Ordne diese unter „Ressourcen“ zu.</value>
+  </data>
+  <data name="PeoplePlanned" xml:space="preserve">
+    <value>{0} neue Ressourcen werden mit angelegt.</value>
+  </data>
+  <data name="PeoplePlanned_One" xml:space="preserve">
+    <value>1 neue Ressource wird mit angelegt.</value>
+  </data>
+  <data name="ResourcesAdded" xml:space="preserve">
+    <value>{0} Ressourcen angelegt und zugeordnet.</value>
+  </data>
+  <data name="ResourcesAdded_One" xml:space="preserve">
+    <value>1 Ressource angelegt und zugeordnet.</value>
+  </data>
+  <data name="ResourceRow" xml:space="preserve">
+    <value>Ressource: {0}</value>
+  </data>
+  <data name="OwnResourceName" xml:space="preserve">
+    <value>Die Person wurde in OpenProject umbenannt. Die Ressource hieß im Plan aber schon vorher anders.</value>
   </data>
 </root>

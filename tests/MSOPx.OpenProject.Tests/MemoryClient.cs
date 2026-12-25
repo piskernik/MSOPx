@@ -140,6 +140,8 @@ internal sealed class MemoryClient : IOpenProjectClient
     public Task<IReadOnlyList<StatusInfo>> GetStatusesAsync(CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<TypeCheck> CheckTypeAsync(int projectId, int typeId, CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<IReadOnlyList<RemotePrincipal>> GetAssigneesAsync(int projectId, CancellationToken cancellation = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<ViewInfo>> GetViewsAsync(int projectId, CancellationToken cancellation = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<int>> GetViewOrderAsync(int queryId, CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<IReadOnlyDictionary<int, int>> CountByAssigneeAsync(int projectId, CancellationToken cancellation = default) => throw new NotSupportedException();
     public Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to, CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null) => throw new NotSupportedException();
 }

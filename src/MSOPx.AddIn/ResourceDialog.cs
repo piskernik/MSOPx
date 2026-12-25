@@ -153,7 +153,8 @@ namespace MSOPx.AddIn
             }
 
             using (var dialog = new PeopleDialog(missing, before.Count == 0 ? null
-                : new HashSet<int>(before.Select(l => ((MissingPerson)l.Tag).Person.Id)), _counts))
+                : new HashSet<int>(before.Select(l => ((MissingPerson)l.Tag).Person.Id)), _counts,
+                Texts.Get("PeopleHint"), "PeopleNamesakes"))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {

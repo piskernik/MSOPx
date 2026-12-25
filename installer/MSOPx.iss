@@ -51,6 +51,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Office\MS Project\Addins\MSOPx.AddIn"; V
 Root: HKCU; Subkey: "Software\Microsoft\Office\MS Project\Addins\MSOPx.AddIn"; ValueType: dword; ValueName: "LoadBehavior"; ValueData: "3"
 Root: HKCU; Subkey: "Software\Microsoft\Office\MS Project\Addins\MSOPx.AddIn"; ValueType: string; ValueName: "Manifest"; ValueData: "file:///{app}\MSOPx.AddIn.vsto|vstolocal"
 
+Root: HKCU; Subkey: "Software\MSOPx"; Flags: dontcreatekey uninsdeletekey
+
 [Code]
 function ProjectIsClosed: Boolean;
 begin

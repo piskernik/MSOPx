@@ -16,6 +16,7 @@ namespace MSOPx.OpenProject
     {
         public const string GuidFieldName = "MSP GUID";
 
+        private const string TableView = "Views::WorkPackagesTable", GanttView = "Views::Gantt";
         private const int PageSize = 200;
 
         /// <summary>The ids are part of the address, whose length is limited.</summary>
@@ -137,6 +138,66 @@ namespace MSOPx.OpenProject
 
             return counts;
         }
+
+        public async Task<IReadOnlyList<ViewInfo>> GetViewsAsync(int projectId, CancellationToken cancellation = default)
+        {
+            string filters = Encode(new JArray(Filter("project", "=", new[] { Number(projectId) })));
+            List<JObject> views = await _api.GetAllAsync($"/views?pageSize={PageSize}&filters={filters}", cancellation).ConfigureAwait(false);
+
+            // The others, such as the team planner, do not order work packages.
+            return views.Where(v => v.Text("_type") == TableView || v.Text("_type") == GanttView)
+                .Select(v => new ViewInfo(v.RequiredLinkId("query"), v.LinkTitle("query") ?? "", v.Text("_type") == GanttView))
+                .OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.QueryId).ToList();
+        }
+
+        public async Task<IReadOnlyList<int>> GetViewOrderAsync(int queryId, CancellationToken cancellation = default)
+        {
+            JObject view = await GetViewPageAsync(queryId, 1, "", cancellation).ConfigureAwait(false);
+            bool isManual = (view.SelectToken("_links.sortBy") as JArray ?? new JArray()).OfType<JObject>()
+                .Any(s => s.Text("href")?.Contains("/manualSorting-") == true);
+            string sort = "";
+            if (isManual)
+            {
+                // Measured: these views always answer with the first 250 only. The positions are a separate document.
+                sort = "&sortBy=" + Encode(new JArray { new JArray("id", "asc") });
+                view = await GetViewPageAsync(queryId, 1, sort, cancellation).ConfigureAwait(false);
+            }
+
+            var ids = new List<int>();
+            for (int page = 2; ; page++)
+            {
+                // The link to the next page does not lead to the view any more, so the pages are counted here.
+                if (!(view.SelectToken("_embedded.results") is JObject results)
+                    || !(results.SelectToken("_embedded.elements") is JArray elements) || !(results.Int("total") is int total))
+                {
+                    throw ApiConnection.Unexpected("The view has no results.");
+                }
+
+                ids.AddRange(elements.OfType<JObject>().Select(e => e.Id()));
+                if (ids.Count >= total || elements.Count == 0)
+                {
+                    if (ids.Count != total || ids.Distinct().Count() != total)
+                    {
+                        throw ApiConnection.Unexpected("The view changed while it was being loaded.");
+                    }
+
+                    break;
+                }
+
+                view = await GetViewPageAsync(queryId, page, sort, cancellation).ConfigureAwait(false);
+            }
+
+            if (!isManual)
+            {
+                return ids;
+            }
+
+            JObject positions = await _api.GetAsync($"/queries/{Number(queryId)}/order", cancellation).ConfigureAwait(false);
+            return ids.OrderBy(id => positions.Int(Number(id)) ?? int.MaxValue).ThenBy(id => id).ToList();
+        }
+
+        private Task<JObject> GetViewPageAsync(int queryId, int page, string sort, CancellationToken cancellation) =>
+            _api.GetAsync($"/queries/{Number(queryId)}?pageSize={PageSize}&offset={Number(page)}{sort}", cancellation);
 
         public async Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
             CancellationToken cancellation = default, IProgress<LoadProgress>? progress = null)

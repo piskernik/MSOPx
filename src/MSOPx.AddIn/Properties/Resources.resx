@@ -1018,10 +1018,10 @@ Switch the option off?</value>
     <value>1 resource created and matched. “Get” now takes over this person. For the earned value, enter the standard rate in the Resource Sheet. Save the plan afterwards.</value>
   </data>
   <data name="PeopleWithoutResource" xml:space="preserve">
-    <value>{0} assigned people have no resource in the plan and are not taken over. You can create or match them under “Resources”.</value>
+    <value>{0} assigned people have no resource in the plan and are not taken over. “Create missing people” adds them.</value>
   </data>
   <data name="PeopleWithoutResource_One" xml:space="preserve">
-    <value>1 assigned person has no resource in the plan and is not taken over. You can create or match it under “Resources”.</value>
+    <value>1 assigned person has no resource in the plan and is not taken over. “Create missing people” adds it.</value>
   </data>
   <data name="Column_Person" xml:space="preserve">
     <value>Person in OpenProject</value>
@@ -1052,5 +1052,65 @@ Switch the option off?</value>
   </data>
   <data name="ChangedInOpenProject_One" xml:space="preserve">
     <value>Caution: 1 task was changed in OpenProject. Sending may overwrite this. “Get first” shows the change without sending anything.</value>
+  </data>
+  <data name="UseAsDefault" xml:space="preserve">
+    <value>Use as default for all plans</value>
+  </data>
+  <data name="ViewLabel" xml:space="preserve">
+    <value>Order by view</value>
+  </data>
+  <data name="NoView" xml:space="preserve">
+    <value>No view (by number)</value>
+  </data>
+  <data name="GanttView" xml:space="preserve">
+    <value>{0} (Gantt)</value>
+  </data>
+  <data name="Import_NotInView" xml:space="preserve">
+    <value>Not part of the chosen view, so it comes last.</value>
+  </data>
+  <data name="NotInView" xml:space="preserve">
+    <value>⚠ {0} of {1} work packages are not part of the chosen view, for example because of a filter. They come last on their level and are imported as long as they are selected.</value>
+  </data>
+  <data name="NotInView_One" xml:space="preserve">
+    <value>⚠ 1 of {1} work packages is not part of the chosen view, for example because of a filter. It comes last on its level and is imported as long as it is selected.</value>
+  </data>
+  <data name="ViewsUnavailable" xml:space="preserve">
+    <value>The views of the project cannot be loaded. The order follows the numbers.</value>
+  </data>
+  <data name="ImportProgress" xml:space="preserve">
+    <value>{0} of {1} tasks created…</value>
+  </data>
+  <data name="ImportFinishing" xml:space="preserve">
+    <value>{1} tasks created. Links and dates follow…</value>
+  </data>
+  <data name="ImportCancelled" xml:space="preserve">
+    <value>Cancelled. The plan is empty again.</value>
+  </data>
+  <data name="PeopleHintHere" xml:space="preserve">
+    <value>Choose who becomes a resource in the plan. They are created together with the selected rows. Names in bold differ from OpenProject.</value>
+  </data>
+  <data name="PeopleToMap" xml:space="preserve">
+    <value>For {0} people the plan has a resource of the same name. Match them under “Resources”.</value>
+  </data>
+  <data name="PeopleToMap_One" xml:space="preserve">
+    <value>For 1 person the plan has a resource of the same name. Match it under “Resources”.</value>
+  </data>
+  <data name="PeoplePlanned" xml:space="preserve">
+    <value>{0} new resources will be created as well.</value>
+  </data>
+  <data name="PeoplePlanned_One" xml:space="preserve">
+    <value>1 new resource will be created as well.</value>
+  </data>
+  <data name="ResourcesAdded" xml:space="preserve">
+    <value>{0} resources created and matched.</value>
+  </data>
+  <data name="ResourcesAdded_One" xml:space="preserve">
+    <value>1 resource created and matched.</value>
+  </data>
+  <data name="ResourceRow" xml:space="preserve">
+    <value>Resource: {0}</value>
+  </data>
+  <data name="OwnResourceName" xml:space="preserve">
+    <value>The person was renamed in OpenProject. But the resource had another name in the plan before.</value>
   </data>
 </root>

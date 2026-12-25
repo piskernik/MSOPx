@@ -43,6 +43,9 @@ namespace MSOPx.Core
 
         /// <summary>There is a resource, but Project would set an effort OpenProject does not have.</summary>
         PersonNeedsEffort,
+
+        /// <summary>The view that sets the order does not show it.</summary>
+        NotInView,
     }
 
     /// <summary>A work package that can become a task.</summary>
@@ -141,7 +144,7 @@ namespace MSOPx.Core
         {
         }
 
-        /// <summary>Parents before their children, otherwise by id.</summary>
+        /// <summary>Parents before their children, otherwise in the order of the view or by id.</summary>
         public IReadOnlyList<ImportRow> Rows => _rows;
 
         public IReadOnlyList<ImportLink> Links => _links;
@@ -151,20 +154,27 @@ namespace MSOPx.Core
 
         /// <summary>Everything, for an empty plan.</summary>
         /// <param name="milestoneTypes">All types OpenProject treats as milestones.</param>
+        /// <param name="viewOrder">Ids in the order of a view, whether nested or not. Null to order by id.</param>
         public static ImportPlan Compute(RemoteSnapshot remote, TypeMapping types, ISet<int> milestoneTypes,
-            PlanSnapshot? snapshot = null, SyncOptions? options = null)
+            PlanSnapshot? snapshot = null, SyncOptions? options = null, IReadOnlyList<int>? viewOrder = null)
         {
             snapshot = snapshot ?? new PlanSnapshot();
             options = options ?? new SyncOptions();
             var plan = new ImportPlan();
+            var inView = new HashSet<int>(viewOrder ?? Array.Empty<int>());
             plan.AddRows(remote.WorkPackages, types, milestoneTypes, remote.Calendar, row =>
             {
+                if (viewOrder != null && !inView.Contains(row.WorkPackage.Id))
+                {
+                    row.NoticeSet.Add(ImportNotice.NotInView);
+                }
+
                 SetEffortAndPerson(row, snapshot, options);
                 if (row.Level == 1 && row.WorkPackage.ParentId != null)
                 {
                     row.NoticeSet.Add(ImportNotice.ParentElsewhere);
                 }
-            });
+            }, viewOrder);
             plan.AddLinks(remote);
             return plan;
         }
@@ -229,13 +239,37 @@ namespace MSOPx.Core
             return plan;
         }
 
+        /// <summary>
+        /// Where each work package belongs among its siblings. A parent the view does not show takes the place of its
+        /// first child, as OpenProject does with nested views. Work packages without a rank come last.
+        /// </summary>
+        private static Dictionary<int, int> RanksOf(IReadOnlyCollection<RemoteWorkPackage> workPackages, IReadOnlyList<int> viewOrder)
+        {
+            Dictionary<int, int?> parents = workPackages.ToDictionary(w => w.Id, w => w.ParentId);
+            var inView = new HashSet<int>(viewOrder);
+            var ranks = new Dictionary<int, int>();
+            for (int rank = 0; rank < viewOrder.Count; rank++)
+            {
+                int? id = viewOrder[rank];
+                while (id is int current && !ranks.ContainsKey(current) && parents.TryGetValue(current, out int? parent))
+                {
+                    ranks[current] = rank;
+                    id = parent is int next && !inView.Contains(next) ? next : (int?)null;
+                }
+            }
+
+            return ranks;
+        }
+
         /// <param name="judge">Adds notices that depend on the plan. Called for parents first.</param>
         private void AddRows(IReadOnlyCollection<RemoteWorkPackage> workPackages, TypeMapping types, ISet<int> milestoneTypes,
-            WorkCalendar calendar, Action<ImportRow> judge)
+            WorkCalendar calendar, Action<ImportRow> judge, IReadOnlyList<int>? viewOrder = null)
         {
             var ids = new HashSet<int>(workPackages.Select(w => w.Id));
-            ILookup<int, RemoteWorkPackage> children = workPackages.Where(w => w.ParentId != null)
-                .OrderBy(w => w.Id).ToLookup(w => w.ParentId!.Value);
+            Dictionary<int, int> ranks = RanksOf(workPackages, viewOrder ?? Array.Empty<int>());
+            List<RemoteWorkPackage> ordered = workPackages
+                .OrderBy(w => ranks.TryGetValue(w.Id, out int rank) ? rank : int.MaxValue).ThenBy(w => w.Id).ToList();
+            ILookup<int, RemoteWorkPackage> children = ordered.Where(w => w.ParentId != null).ToLookup(w => w.ParentId!.Value);
 
             void Add(RemoteWorkPackage wp, int level, bool parentSelected)
             {
@@ -256,8 +290,7 @@ namespace MSOPx.Core
                 }
             }
 
-            foreach (RemoteWorkPackage wp in workPackages.Where(w => w.ParentId == null || !ids.Contains(w.ParentId.Value))
-                .OrderBy(w => w.Id))
+            foreach (RemoteWorkPackage wp in ordered.Where(w => w.ParentId == null || !ids.Contains(w.ParentId.Value)))
             {
                 Add(wp, 1, true);
             }

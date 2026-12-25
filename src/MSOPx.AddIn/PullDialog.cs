@@ -22,6 +22,7 @@ namespace MSOPx.AddIn
         private ImportPlan _missing;
         private IReadOnlyList<PullItem> _items;
         private IReadOnlyList<PullChange> _changes;
+        private IReadOnlyList<RenamedPerson> _renamed;
 
         public PullDialog(MSProject.Project project, ConnectionSettings settings, string token)
             : this(project, settings, token, new CheckBox { Name = "ShowOutside", AutoSize = true, Visible = false },
@@ -49,6 +50,8 @@ namespace MSOPx.AddIn
 
         protected override bool NeedsTimeEntries => Settings.Sync?.EarnedValue == true;
 
+        protected override bool OffersPeople => true;
+
         protected override void ClearChanges()
         {
             _items = null;
@@ -62,7 +65,7 @@ namespace MSOPx.AddIn
             {
                 _showOutside.Enabled = _selectNew.Enabled = idle && _missing != null;
                 _apply.Enabled = idle && _items != null && (SelectedRows<PullItem>().Any() || SelectedRows<PullChange>().Any()
-                    || SelectedRows<ImportRow>().Any());
+                    || SelectedRows<ImportRow>().Any() || SelectedRows<RenamedPerson>().Any() || PlannedPeople.Count > 0);
             }
         }
 
@@ -73,6 +76,18 @@ namespace MSOPx.AddIn
             Dictionary<Guid, PullItem> items = _items.ToDictionary(i => i.TaskGuid);
             ILookup<Guid, PullChange> changes = _changes.ToLookup(c => c.Task.Guid);
             Grid.Rows.Clear();
+            _renamed = Remote.Assignees == null || !Settings.Sync.IsSynced(PlanField.Assignee) ? new RenamedPerson[0]
+                : RenamedPeople.Compute(Remote.Assignees, Plan.Resources, Settings.Assignees, PersonNames, ListSeparator);
+            foreach (RenamedPerson person in _renamed)
+            {
+                DataGridViewRow line = AddRow(person, true);
+                line.Cells["Selected"].Value = person.SelectedByDefault;
+                line.Cells["Task"].Value = Texts.Format("ResourceRow", person.OldName);
+                line.Cells["InPlan"].Value = Texts.Get("Setting_Name") + ": " + person.OldName;
+                line.Cells["Old"].Value = Texts.Get("Setting_Name") + ": " + person.NewName;
+                line.Cells["Warning"].Value = person.SelectedByDefault ? "" : Texts.Get("OwnResourceName");
+            }
+
             foreach (PlanTask task in Plan.Tasks)
             {
                 foreach (PullChange change in changes[task.Guid])
@@ -104,7 +119,8 @@ namespace MSOPx.AddIn
             _selectNew.Visible = _missing.Rows.Any(r => r.SelectedByDefault);
             ShowMissing();
 
-            int count = _items.Count(i => i.HasChanges) + _changes.Count, notSelected = _changes.Count(c => !c.SelectedByDefault);
+            int count = _items.Count(i => i.HasChanges) + _changes.Count + _renamed.Count;
+            int notSelected = _changes.Count(c => !c.SelectedByDefault) + _renamed.Count(r => !r.SelectedByDefault);
             Message = count == 0
                 ? Texts.Get(PullDiff.HasLinkedTasks(Plan, Remote) ? "NothingToPull" : "NothingLinked")
                 : Texts.Count("PullFound", count) + (notSelected > 0 ? " " + Texts.Count("PullNotSelected", notSelected) : "")
@@ -234,14 +250,16 @@ namespace MSOPx.AddIn
         {
             PullItem[] items = SelectedRows<PullItem>().ToArray();
             PullChange[] changes = SelectedRows<PullChange>().ToArray();
-            int selected = items.Length + changes.Length;
+            RenamedPerson[] renamed = SelectedRows<RenamedPerson>().ToArray();
+            int selected = items.Length + changes.Length + renamed.Length;
             IReadOnlyList<ImportRow> rows = _missing.Importable(SelectedRows<ImportRow>().Select(r => r.WorkPackage.Id));
             PullResult Apply(bool mayPush)
             {
                 Message = Texts.Get(rows.Count > 0 ? "Importing" : "PleaseWait");
                 Refresh();
                 Stopwatch watch = Stopwatch.StartNew();
-                PullResult run = Adapter.Apply(items, changes, _missing, rows, mayPush, Texts.Get("UndoLabel"));
+                PullResult run = Adapter.Apply(items, changes, _missing, rows, PlannedPeople, renamed, mayPush,
+                    Texts.Get("UndoLabel"));
                 Log.Write($"Pull: {items.Length} rows, {changes.Length} changes, {rows.Count} new, {run.Rejected.Count} rejected, "
                     + $"{run.Pushed.Count} pushed, {run.LinksLeftOut} links left out, {watch.ElapsedMilliseconds} ms");
                 return run;
@@ -267,11 +285,27 @@ namespace MSOPx.AddIn
             }
 
             Plan = Adapter.Read();
-            FillGrid(ShowChanges);
+            SavePeople(result.People);
+            foreach (RenamedPerson person in renamed)
+            {
+                PersonNames.Note(person.Person);
+            }
+
+            if (renamed.Length > 0)
+            {
+                SaveNames();
+            }
+
+            ShowTable(false);
             var message = new List<string>();
+            if (result.People.Count > 0)
+            {
+                message.Add(Texts.Count("ResourcesAdded", result.People.Count));
+            }
+
             if (result.Import == null)
             {
-                message.Add(Texts.Count("Pulled", selected));
+                message.Add(selected > 0 ? Texts.Count("Pulled", selected) : Texts.Get("UndoHint"));
             }
             else
             {

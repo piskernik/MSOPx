@@ -24,7 +24,7 @@ On request, MSOPx calculates the actual costs for an [earned value analysis](#ea
 2. The setup is not signed yet, so Windows may warn about an unknown publisher. Continue only if the file comes from the official source.
 3. Start Project. It asks once whether to install the customization and names an unknown publisher. Click **Install**.
 
-You can remove MSOPx in the Windows settings under **Apps**. If needed, delete the stored token in Credential Manager (entry `MSOPx:…`) and the log in the folder `%LOCALAPPDATA%\MSOPx`.
+You can remove MSOPx in the Windows settings under **Apps**. If needed, delete stored tokens in Credential Manager (entries `MSOPx:…`) and the log in the folder `%LOCALAPPDATA%\MSOPx`.
 
 ## Prepare OpenProject once
 
@@ -45,19 +45,26 @@ MSOPx uses this field to recognize which work package belongs to which task.
 
 MSOPx uses three text fields of each task, `Text28` to `Text30` by default, and the number field `Number20` for spent time. Choose other numbers if you already use these. With 0 for the number field, MSOPx gets no spent time. The token is stored in Windows Credential Manager, not in the plan.
 
+**Further plans** start with the same address and token. You only choose the project.
+
+**Another connection for one plan:** Enter address or token and clear **Use as default for all plans**. The other plans keep their connection. To return to the default later, enter its token and select the check box. If the plan's own token is missing, for example on another computer, MSOPx asks for it.
+
 ## Import an existing project
 
 1. Create a new, empty plan in Project and connect it.
-2. To include the assignees, click **Resources** and then **Create missing people** (see [Resources](#resources)).
-3. Click **Get**. MSOPx shows all work packages. Choose what the plan should contain and click **Import**. Parents and children are selected and cleared together.
-4. Save the plan. It holds the links to the work packages.
+2. Click **Get**. MSOPx shows all work packages. Choose what the plan should contain. Parents and children are selected and cleared together.
+3. To use the order of a view in OpenProject, choose it below the table.
+4. To include the assignees, click **Create missing people** and choose them.
+5. Click **Import**. The tasks appear in the plan step by step. **Cancel** removes them again.
+6. Save the plan. It holds the links to the work packages.
 
 The import takes over outline, dates, milestones, work, assignee, status, progress and relations of the type "follows". The import changes nothing in OpenProject. A work package gets the "MSP GUID" when you first send a change to it.
 
 - **Dates stay the same.** If Project would move a task, for example off a weekend, the task is scheduled manually.
-- **Assignees** are taken over only if they are matched to a resource under **Resources**. If any are missing, a note below the table says so. You can also create them after the import, then **Get** offers the assignees.
+- **Order:** The outline always comes from OpenProject, the view orders the tasks within each level. If work packages are missing from it, for example because of a filter, MSOPx warns you and says how many. They then come last on their level. Without a view, the number counts.
+- **Assignees** are taken over only if they have a resource. If any are missing, a note below the table says so. You can also create them after the import in **Get** or under **Resources**. Without work, the import does not assign the person, because Project would otherwise enter some work itself. **Get** then offers the assignee.
 - **Not selected by default** are work packages without dates and those that already belong to another plan. If you import the latter and send changes to them later, the other plan loses them.
-- **Undo:** Ctrl+Z removes the tasks from the plan. You can import again afterwards.
+- **Undo:** Ctrl+Z removes the tasks and the resources created with them from the plan. You can import again afterwards.
 
 ## Send
 
@@ -96,13 +103,14 @@ When the work changes, OpenProject keeps the hours already done and recalculates
 1. Click **Resources** and choose the user in OpenProject for each resource. If the names are equal, MSOPx makes a suggestion that you can enter with **Use suggestions**.
 2. Click **Save** and save the plan.
 
-**Create missing people** saves you from adding resources by hand, even in an empty plan. Choose who gets a resource. To help you decide, it shows how many work packages are assigned to each person. The resources are created only when you click **Save**, and are matched right away.
+**Create missing people** saves you from adding resources by hand, even in an empty plan. Choose who gets a resource. To help you decide, it shows how many work packages are assigned to each person. The resources are created only when you click **Save**, and are matched right away. The import and **Get** have the same button if assigned people are missing. There, the resources are created together with the selected rows.
 
 - Groups and placeholders are not selected by default.
 - If an unmatched resource of the same name exists, MSOPx does not create a second one. Match it with **Use suggestions**.
 - If two people have the same name, the number from OpenProject is added, for example "Anna Muster (#21)". MSOPx replaces characters that Project does not allow.
 - You enter the standard rate yourself. It is only needed for the earned value.
 - **Ctrl+Z** removes the new resources again.
+- **Renamed in OpenProject:** **Get** offers the new name for the resource. If the resource already had a different name in the plan, the row is not selected by default. MSOPx never sends names from the plan.
 
 From then on, **Send** sets the user as assignee.
 

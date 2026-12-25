@@ -96,7 +96,7 @@ namespace MSOPx.AddIn
         private static DialogResult Compare(MSProject.Project project, Func<ConnectionSettings, string, Form> create)
         {
             ConnectionSettings settings = ConnectionSettings.Read(project);
-            string token = settings == null ? null : TokenStore.Read(settings.Url);
+            string token = settings == null ? null : TokenStore.Read(settings.Url, settings.TokenKey);
             if (string.IsNullOrEmpty(token))
             {
                 // Not connected yet, or the plan comes from another computer.
@@ -106,7 +106,12 @@ namespace MSOPx.AddIn
                 }
 
                 settings = ConnectionSettings.Read(project);
-                token = TokenStore.Read(settings.Url);
+                token = TokenStore.Read(settings.Url, settings.TokenKey);
+            }
+            else if (settings.TokenKey == null && DefaultConnection.Url == null)
+            {
+                // Connected with a version before 0.18.
+                DefaultConnection.Url = settings.Url;
             }
 
             using (Form dialog = create(settings, token))
@@ -152,9 +157,18 @@ namespace MSOPx.AddIn
         private static void Show(string text, MessageBoxIcon icon) =>
             MessageBox.Show(new ProjectWindow(), text, "MSOPx", MessageBoxButtons.OK, icon);
 
-        private sealed class ProjectWindow : IWin32Window
+        internal sealed class ProjectWindow : IWin32Window
         {
+            private const int Invalidate = 0x0001, AllChildren = 0x0080, UpdateNow = 0x0100;
+
             public IntPtr Handle { get; } = Process.GetCurrentProcess().MainWindowHandle;
+
+            /// <summary>Draws a window with all its parts at once. Windows would wait until the program is idle.</summary>
+            public static void Redraw(IntPtr window) =>
+                RedrawWindow(window, IntPtr.Zero, IntPtr.Zero, Invalidate | AllChildren | UpdateNow);
+
+            [DllImport("user32.dll")]
+            private static extern bool RedrawWindow(IntPtr window, IntPtr rectangle, IntPtr region, int flags);
         }
     }
 }

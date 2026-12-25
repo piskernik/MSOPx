@@ -4,7 +4,7 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 
 - **Send** tasks, outline, dates, milestones, relations, work and assignees to OpenProject
 - **Get** status, progress and spent time back into the plan, and take over names, dates, work and assignees changed in OpenProject
-- **Import** an existing OpenProject project once into an empty plan
+- **Import** an existing OpenProject project once into an empty plan, in the order of a view you choose
 - **Earned value** (optional): actual costs from booked time, for the earned value tables of Project
 - **Settings** per plan: which fields are compared and who wins conflicts
 - Every change is shown before anything is written
@@ -12,7 +12,7 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.17.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.18.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
 
@@ -50,7 +50,7 @@ If taking over progress would move dates in the plan, MSOPx reverts the change.
 
 **Values changed in OpenProject** since the last sync can be taken over row by row: name, dates, work and assignee. Values that were also changed in the plan are not selected by default, and neither are dates. If dates would move other tasks along, MSOPx lists them and asks first. A changed parent is only reported.
 
-**Work packages without a task** can be added to the plan with **Get**, or imported into an empty plan. This is the only case in which outline, milestones and "follows" relations go from OpenProject to Project. An assignee needs a matched resource in the plan. **Resources** creates missing ones for the people you choose, never automatically.
+**Work packages without a task** can be added to the plan with **Get**, or imported into an empty plan. This is the only case in which outline, milestones and "follows" relations go from OpenProject to Project. An assignee needs a matched resource in the plan. **Resources**, the import and **Get** create missing ones for the people you choose, never automatically. If a person was renamed in OpenProject, **Get** offers the new name for the resource.
 
 ### Conflicts and empty values
 

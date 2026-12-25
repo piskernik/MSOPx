@@ -205,7 +205,7 @@ namespace MSOPx.Core
             isSummary ? "summary" : FormatDate(wp.StartDate) + "/" + FormatDate(wp.DueDate),
             wp.Subject));
 
-        private static string Sha256(string text)
+        internal static string Sha256(string text)
         {
             using (SHA256 sha = SHA256.Create())
             {

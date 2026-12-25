@@ -21,6 +21,7 @@ namespace MSOPx.AddIn
 
         private readonly TextBox _url = new TextBox { Name = "Url" };
         private readonly TextBox _token = new TextBox { Name = "Token", UseSystemPasswordChar = true };
+        private readonly CheckBox _default = new CheckBox { Name = "UseAsDefault", AutoSize = true };
         private readonly Button _check = new Button { Name = "Check", AutoSize = true };
         private readonly ComboBox _projects = DropDown("Project");
         private readonly ComboBox _taskType = DropDown("TaskType");
@@ -40,13 +41,15 @@ namespace MSOPx.AddIn
         private OpenProjectClient _client;
         private string _checkedUrl;
         private string _checkedToken;
+        private bool _choosingDefault;
 
         public ConnectDialog(MSProject.Project project)
         {
             _project = project;
             _old = ConnectionSettings.Read(project);
             FieldNumbers fields = _old?.Fields ?? new FieldNumbers();
-            _url.Text = _old?.Url ?? "https://";
+            _url.Text = _old?.Url ?? DefaultConnection.Url ?? "https://";
+            _default.Checked = SuggestsDefault;
             _idField.Value = fields.Id;
             _statusField.Value = fields.Status;
             _stateField.Value = fields.State;
@@ -66,6 +69,8 @@ namespace MSOPx.AddIn
 
             // Whatever was checked no longer applies once address or token change.
             _url.TextChanged += (s, e) => Reset();
+            _url.TextChanged += (s, e) => _default.Checked = _choosingDefault ? _default.Checked : SuggestsDefault;
+            _default.Click += (s, e) => _choosingDefault = true;
             _token.TextChanged += (s, e) => Reset();
             _check.Click += async (s, e) => await RunAsync(CheckAsync);
             _projects.SelectedIndexChanged += async (s, e) => await RunAsync(LoadTypesAsync);
@@ -75,11 +80,22 @@ namespace MSOPx.AddIn
         protected override async void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (_old != null)
+            if (_old != null || TokenStore.Read(_url.Text) != null)
             {
                 await RunAsync(CheckAsync);
+                if (_projects.Enabled && _projects.SelectedItem == null)
+                {
+                    _projects.Focus();
+                }
             }
         }
+
+        /// <summary>The token of the plan is only meant for the address it was entered for.</summary>
+        private string PlanKey => _old != null && DefaultConnection.IsSame(_url.Text, _old.Url) ? _old.TokenKey : null;
+
+        /// <summary>True if there is no default yet, or if the plan uses it.</summary>
+        private bool SuggestsDefault => DefaultConnection.Url == null
+            || (DefaultConnection.IsSame(_url.Text, DefaultConnection.Url) && PlanKey == null);
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
@@ -129,6 +145,8 @@ namespace MSOPx.AddIn
             Row("Address", _url);
             Row("Token", _token);
             Wide(new Label { Text = Texts.Get("TokenHint"), AutoSize = true, MaximumSize = _message.MaximumSize });
+            _default.Text = Texts.Get("UseAsDefault");
+            Wide(_default);
             table.Controls.Add(new Label());
             table.Controls.Add(_check);
             Row("OpenProjectProject", _projects);
@@ -228,7 +246,7 @@ namespace MSOPx.AddIn
         {
             Allow(false, _projects, _taskType, _milestoneType, _summaryType, _ok);
             string url = _url.Text.Trim();
-            string token = _token.Text.Length > 0 ? _token.Text.Trim() : TokenStore.Read(url);
+            string token = _token.Text.Length > 0 ? _token.Text.Trim() : TokenStore.Read(url, PlanKey);
             if (string.IsNullOrEmpty(token))
             {
                 _message.Text = Texts.Get("TokenMissing");
@@ -316,8 +334,7 @@ namespace MSOPx.AddIn
                 return;
             }
 
-            bool otherTarget = _old != null && (_old.ProjectId != project.Id
-                || !string.Equals(_old.Url.TrimEnd('/'), _checkedUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+            bool otherTarget = _old != null && (_old.ProjectId != project.Id || !DefaultConnection.IsSame(_old.Url, _checkedUrl));
             if (otherTarget)
             {
                 // The ids belong to the old project. Without this every task would look deleted.
@@ -333,12 +350,13 @@ namespace MSOPx.AddIn
                 }
 
                 adapter.ForgetLedger();
+                ConnectionSettings.WriteNames(_project, new PersonNames());
             }
 
-            TokenStore.Write(_checkedUrl, _checkedToken);
             new ConnectionSettings
             {
                 Url = _checkedUrl,
+                TokenKey = SaveToken(),
                 ProjectId = project.Id,
                 ProjectName = project.ToString(),
                 Types = new TypeMapping(types[0].Id, types[1].Id, types[2].Id),
@@ -349,6 +367,34 @@ namespace MSOPx.AddIn
             }.Write(_project);
             adapter.NameSpentField();
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>Returns the key of the token if the plan needs one of its own, otherwise null.</summary>
+        private string SaveToken()
+        {
+            string shared = TokenStore.Read(_checkedUrl), key = null;
+            if (_default.Checked)
+            {
+                TokenStore.Write(_checkedUrl, _checkedToken);
+                DefaultConnection.Url = _checkedUrl;
+            }
+            else if (shared == null)
+            {
+                // Another instance. Its other plans can use the token too.
+                TokenStore.Write(_checkedUrl, _checkedToken);
+            }
+            else if (shared != _checkedToken)
+            {
+                key = _old?.TokenKey ?? Guid.NewGuid().ToString("N");
+                TokenStore.Write(_checkedUrl, _checkedToken, key);
+            }
+
+            if (_old?.TokenKey != null && (key == null || !DefaultConnection.IsSame(_old.Url, _checkedUrl)))
+            {
+                TokenStore.Delete(_old.Url, _old.TokenKey);
+            }
+
+            return key;
         }
 
         private bool Confirm(string question) => MessageBox.Show(this, question, "MSOPx", MessageBoxButtons.YesNo,

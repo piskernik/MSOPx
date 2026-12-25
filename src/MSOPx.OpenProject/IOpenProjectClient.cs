@@ -31,6 +31,12 @@ namespace MSOPx.OpenProject
         /// <summary>Number of work packages by the id of the assignee, without the unassigned. A single request.</summary>
         Task<IReadOnlyDictionary<int, int>> CountByAssigneeAsync(int projectId, CancellationToken cancellation = default);
 
+        /// <summary>Saved tables and Gantt charts of the project, ordered by name. Includes private ones of the user.</summary>
+        Task<IReadOnlyList<ViewInfo>> GetViewsAsync(int projectId, CancellationToken cancellation = default);
+
+        /// <summary>Ids of the work packages a view shows, in its order. Not nested, and with those of subprojects.</summary>
+        Task<IReadOnlyList<int>> GetViewOrderAsync(int queryId, CancellationToken cancellation = default);
+
         /// <summary>Loads everything the diff needs except the assignees. Holidays are loaded for the given range only.</summary>
         /// <param name="progress">Called on any thread, once per page of work packages. They take most of the time.</param>
         Task<RemoteSnapshot> LoadAsync(ProjectRef project, DateTime from, DateTime to,
@@ -116,6 +122,20 @@ namespace MSOPx.OpenProject
         public int Id { get; }
         public string Name { get; }
         public bool IsMilestone { get; }
+    }
+
+    public sealed class ViewInfo
+    {
+        internal ViewInfo(int queryId, string name, bool isGantt)
+        {
+            QueryId = queryId;
+            Name = name;
+            IsGantt = isGantt;
+        }
+
+        public int QueryId { get; }
+        public string Name { get; }
+        public bool IsGantt { get; }
     }
 
     public sealed class StatusInfo

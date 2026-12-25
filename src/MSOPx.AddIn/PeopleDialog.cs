@@ -17,7 +17,10 @@ namespace MSOPx.AddIn
         /// <param name="people">Those without a resource.</param>
         /// <param name="chosen">Ids chosen before. Null for the default selection.</param>
         /// <param name="counts">Work packages by person, null if unknown.</param>
-        public PeopleDialog(IReadOnlyList<MissingPerson> people, ISet<int> chosen, IReadOnlyDictionary<int, int> counts)
+        /// <param name="hint">Tells when the resources are created.</param>
+        /// <param name="namesakeKey">Text that tells what to do with people whose name is taken.</param>
+        public PeopleDialog(IReadOnlyList<MissingPerson> people, ISet<int> chosen, IReadOnlyDictionary<int, int> counts,
+            string hint, string namesakeKey)
         {
             Text = "MSOPx – " + Texts.Get("PeopleTitle");
             Font = SystemFonts.MessageBoxFont;
@@ -29,7 +32,7 @@ namespace MSOPx.AddIn
             AcceptButton = _ok;
             CancelButton = _cancel;
             int namesakes = people.Count(p => p.HasNamesake);
-            BuildLayout(Texts.Get("PeopleHint") + (namesakes > 0 ? Environment.NewLine + Texts.Count("PeopleNamesakes", namesakes) : ""));
+            BuildLayout(hint + (namesakes > 0 ? Environment.NewLine + Texts.Count(namesakeKey, namesakes) : ""));
 
             int CountOf(MissingPerson person) => counts != null && counts.TryGetValue(person.Person.Id, out int count) ? count : 0;
             foreach (MissingPerson person in people.Where(p => !p.HasNamesake).OrderByDescending(CountOf))

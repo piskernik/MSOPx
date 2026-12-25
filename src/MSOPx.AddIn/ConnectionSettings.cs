@@ -26,11 +26,16 @@ namespace MSOPx.AddIn
         private const string Ledger = "Known";
         private const string Numbers = "Tasks";
         private const string People = "People";
+        private const string Names = "Names";
         private const string Nothing = "-";
         private const int MaxLength = 30000; // Measured: saving cuts texts after 32,767 characters without an error.
         private const int StringProperty = 4; // msoPropertyTypeString
 
         public string Url;
+
+        /// <summary>Set if the plan has a token of its own, see <see cref="TokenStore"/>. No secret itself.</summary>
+        public string TokenKey;
+
         public int ProjectId;
         public string ProjectName;
         public TypeMapping Types;
@@ -74,6 +79,7 @@ namespace MSOPx.AddIn
             return new ConnectionSettings
             {
                 Url = Text("Url"),
+                TokenKey = string.IsNullOrEmpty(Text("TokenKey")) ? null : Text("TokenKey"),
                 ProjectId = Number("ProjectId", 0),
                 ProjectName = Text("ProjectName") ?? "",
                 Types = new TypeMapping(Number("TaskType", 0), Number("MilestoneType", 0), Number("SummaryType", 0)),
@@ -118,15 +124,20 @@ namespace MSOPx.AddIn
             Set("FieldStatus", Fields.Status);
             Set("FieldState", Fields.State);
             Set("FieldSpent", Fields.Spent);
-            string settings = Sync == null ? UnknownSync : Sync.ToString();
-            if (settings.Length > 0)
+            void SetOrDelete(string name, string text)
             {
-                Set("Settings", settings);
+                if (!string.IsNullOrEmpty(text))
+                {
+                    Set(name, text);
+                }
+                else if (existing.ContainsKey(name))
+                {
+                    properties[Prefix + name].Delete();
+                }
             }
-            else if (existing.ContainsKey("Settings"))
-            {
-                properties[Prefix + "Settings"].Delete();
-            }
+
+            SetOrDelete("TokenKey", TokenKey);
+            SetOrDelete("Settings", Sync == null ? UnknownSync : Sync.ToString());
 
             foreach (KeyValuePair<Guid, int> pair in Assignees)
             {
@@ -156,6 +167,11 @@ namespace MSOPx.AddIn
 
         public static void WriteNumbers(MSProject.Project project, LinkNumbers numbers) =>
             WriteLong(project, Numbers, numbers.ToString());
+
+        /// <summary>The names the mapped people had at the last comparison.</summary>
+        public static PersonNames ReadNames(MSProject.Project project) => PersonNames.Parse(ReadLong(ReadAll(project), Names));
+
+        public static void WriteNames(MSProject.Project project, PersonNames names) => WriteLong(project, Names, names.ToString());
 
         /// <summary>
         /// Notes the assignees by unique id as well. When the plan is saved under another name, Project gives all
