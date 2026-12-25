@@ -28,7 +28,8 @@ namespace MSOPx.AddIn
 
         public static string Of(SyncWarning warning)
         {
-            string text = Get("Warning_" + warning.Code);
+            string text = warning.Field == null ? Get("Warning_" + warning.Code)
+                : Format("Warning_" + warning.Code, Get("Setting_" + warning.Field));
             return warning.WorkPackageId is int id ? text + " (#" + id.ToString(CultureInfo.InvariantCulture) + ")" : text;
         }
 

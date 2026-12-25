@@ -41,8 +41,9 @@ namespace MSOPx.Core
             return plan.Tasks.Any(t => SyncDiff.IsSynced(t) && linker.Linked.ContainsKey(t.Guid));
         }
 
-        public static IReadOnlyList<PullItem> Compute(PlanSnapshot plan, RemoteSnapshot remote)
+        public static IReadOnlyList<PullItem> Compute(PlanSnapshot plan, RemoteSnapshot remote, SyncSettings? settings = null)
         {
+            settings = settings ?? new SyncSettings();
             var linker = new TaskLinker(plan, remote);
             var items = new List<PullItem>();
             foreach (PlanTask task in plan.Tasks)
@@ -53,14 +54,16 @@ namespace MSOPx.Core
                 }
 
                 // Setting the progress of a summary would change all of its children.
-                int percent = task.IsSummary ? task.PercentComplete : wp.PercentageDone ?? task.PercentComplete;
+                bool keepsPercent = task.IsSummary || !settings.IsSynced(PlanField.Progress);
+                int percent = keepsPercent ? task.PercentComplete : wp.PercentageDone ?? task.PercentComplete;
 
                 // For summaries OpenProject includes the time of the children.
                 double? spent = task.SpentHours is double old && wp.SpentHours is decimal booked
                     && RemoteWorkPackage.RoundHours(old) != booked ? (double)booked : task.SpentHours;
-                if (percent != task.PercentComplete || spent != task.SpentHours || (wp.StatusName ?? "") != (task.StatusText ?? ""))
+                string? status = settings.IsSynced(PlanField.Status) ? wp.StatusName : task.StatusText;
+                if (percent != task.PercentComplete || spent != task.SpentHours || (status ?? "") != (task.StatusText ?? ""))
                 {
-                    items.Add(new PullItem(task, percent, wp.StatusName, spent));
+                    items.Add(new PullItem(task, percent, status, spent));
                 }
             }
 

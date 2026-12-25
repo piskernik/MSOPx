@@ -127,6 +127,26 @@ public class WriteTests
     }
 
     [Fact]
+    public async Task Dates_switched_off_are_not_part_of_the_request()
+    {
+        var plan = new PlanSnapshot { Tasks = { new PlanTask { Guid = Task1, Name = "A", Start = new DateTime(2027, 1, 4), Finish = new DateTime(2027, 1, 5) } } };
+        var options = new SyncOptions { Settings = { Off = { PlanField.Dates } } };
+        var remote = new RemoteSnapshot { WorkPackages = { new RemoteWorkPackage { Id = 12, TypeId = 1, MspGuid = SyncState.FormatGuid(Task1) } } };
+        var server = new FakeServer().On("POST", "/work_packages", Json.Wp(12, guid: StoredGuid), 201)
+            .On("PATCH", "/work_packages/12", Json.Wp(12, guid: StoredGuid, manual: false));
+        DesiredWorkPackage created = SyncDiff.Compute(plan, new RemoteSnapshot(), new TypeMapping(1, 2, 3), options).Desired[Task1];
+        DesiredWorkPackage updated = SyncDiff.Compute(plan, remote, new TypeMapping(1, 2, 3), options).Desired[Task1];
+
+        await server.Client().CreateWorkPackageAsync(Project, Task1, created, null);
+        WriteResult result = await server.Client().UpdateWorkPackageAsync(Project, 12, 3, Task1, updated, null);
+
+        Assert.Empty(result.Deviations);
+        Assert.True((bool)server.Calls[0].Body!["scheduleManually"]!);
+        Assert.False(server.Calls[1].Body!.ContainsKey("scheduleManually"));
+        Assert.All(server.Calls, c => Assert.False(c.Body!.ContainsKey("startDate") || c.Body.ContainsKey("dueDate") || c.Body.ContainsKey("date")));
+    }
+
+    [Fact]
     public async Task Silently_changed_values_are_reported()
     {
         var server = new FakeServer().On("POST", "/work_packages", Json.Wp(12,

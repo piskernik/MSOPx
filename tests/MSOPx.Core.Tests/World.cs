@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using MSOPx.Core;
 
 namespace MSOPx.Core.Tests;
@@ -63,8 +65,17 @@ internal sealed class World
 
     public SyncPlan Diff() => SyncDiff.Compute(Plan, Remote, Types, Options);
 
-    /// <summary>The state as written up to version 0.10.</summary>
-    public static string OldState(PlanTask task) => string.Join("|", task.SyncStateText!.Split('|').Take(4)).Replace("v2|", "v1|");
+    /// <summary>The state as written by version 0.11, or up to 0.10 if neither effort nor assignee was sent.</summary>
+    public string OldState(PlanTask task)
+    {
+        RemoteWorkPackage wp = Wp(task);
+        string dates = task.IsSummary ? "summary" : $"{wp.StartDate:yyyy-MM-dd}/{wp.DueDate:yyyy-MM-dd}";
+        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{wp.TypeId}|{wp.ParentId}|{dates}|{wp.Subject}")));
+        string common = $"|{SyncState.FormatGuid(task.Guid)}|{wp.LockVersion}|{hash}";
+        SyncState.TryParse(task.SyncStateText, out SyncState? state);
+        return state!.EstimatedHours == null && state.AssigneeId == null ? "v1" + common
+            : FormattableString.Invariant($"v2{common}|{state.EstimatedHours}|{state.AssigneeId}");
+    }
 
     public RemoteWorkPackage Wp(PlanTask task) =>
         Remote.WorkPackages.Single(w => w.Id.ToString() == task.WorkPackageIdText);
@@ -113,6 +124,7 @@ internal sealed class World
             wp.MspGuid = SyncState.FormatGuid(guid);
             wp.Subject = desired.Subject;
             wp.TypeId = desired.TypeId;
+            wp.IsMilestone = desired.IsMilestone;
             wp.ParentId = parentId;
             ApplySchedule(wp, desired);
             ApplyEffort(wp, desired);
@@ -198,7 +210,12 @@ internal sealed class World
             return;
         }
 
-        wp.ScheduleManually = true;
+        if (!desired.SendsSchedule)
+        {
+            return;
+        }
+
+        wp.ScheduleManually = desired.ScheduleManually;
         wp.IgnoreNonWorkingDays = desired.IgnoreNonWorkingDays;
         wp.StartDate = Shift(desired.StartDate, desired.IgnoreNonWorkingDays);
         wp.DueDate = Shift(desired.DueDate, desired.IgnoreNonWorkingDays);

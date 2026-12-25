@@ -640,4 +640,79 @@ Sende die Vorgänge zuerst. Ein bestehendes OpenProject-Projekt kannst du in ein
   <data name="NoResources" xml:space="preserve">
     <value>Der Plan enthält keine Arbeitsressourcen.</value>
   </data>
+  <data name="Setting_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Setting_Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Setting_Outline" xml:space="preserve">
+    <value>Gliederung</value>
+  </data>
+  <data name="Setting_Dates" xml:space="preserve">
+    <value>Termine</value>
+  </data>
+  <data name="Setting_Relations" xml:space="preserve">
+    <value>Beziehungen</value>
+  </data>
+  <data name="Setting_Effort" xml:space="preserve">
+    <value>Aufwand</value>
+  </data>
+  <data name="Setting_Assignee" xml:space="preserve">
+    <value>Zugewiesene Person</value>
+  </data>
+  <data name="Setting_Progress" xml:space="preserve">
+    <value>Fortschritt</value>
+  </data>
+  <data name="Setting_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Warning_KeptInOpenProject" xml:space="preserve">
+    <value>In OpenProject geändert und dort beibehalten: {0}</value>
+  </data>
+  <data name="NoteOff" xml:space="preserve">
+    <value>In den Einstellungen ausgeschaltet: {0}</value>
+  </data>
+  <data name="NoteOpenProjectWins" xml:space="preserve">
+    <value>Bei Konflikten gewinnt OpenProject: {0}</value>
+  </data>
+  <data name="MSOPxSettingsButton" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="MSOPxSettingsButton_Tip" xml:space="preserve">
+    <value>Festlegen, was abgeglichen wird und wer bei Konflikten gewinnt</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Einstellungen für diesen Plan</value>
+  </data>
+  <data name="Column_Field" xml:space="preserve">
+    <value>Feld</value>
+  </data>
+  <data name="Column_Direction" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="Column_Synced" xml:space="preserve">
+    <value>Abgleichen</value>
+  </data>
+  <data name="Column_Winner" xml:space="preserve">
+    <value>Gewinnt bei Konflikten</value>
+  </data>
+  <data name="DirectionSend" xml:space="preserve">
+    <value>Senden</value>
+  </data>
+  <data name="DirectionGet" xml:space="preserve">
+    <value>Holen</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Ausgeschaltete Felder bleiben auf beiden Seiten unverändert. Neue Arbeitspakete bekommen trotzdem Name, Typ und Gliederung. Gewinnt OpenProject, bleibt der Wert dort stehen, der Plan ändert sich nicht. Gebuchte Zeiten schaltest du unter „Verbinden“ mit dem Zahlenfeld.</value>
+  </data>
+  <data name="RelationsNeedDates" xml:space="preserve">
+    <value>Beziehungen brauchen Termine: OpenProject verschiebt die Nachfolger, und ohne Termine könnte MSOPx sie nicht zurücksetzen. Schalte Termine ein oder Beziehungen aus.</value>
+  </data>
+  <data name="Defaults" xml:space="preserve">
+    <value>Vorgaben wiederherstellen</value>
+  </data>
+  <data name="SettingsUnreadable" xml:space="preserve">
+    <value>Dieser Plan enthält Einstellungen einer neueren Version von MSOPx. Bitte aktualisiere MSOPx, oder öffne „Einstellungen“ und speichere sie neu.</value>
+  </data>
 </root>

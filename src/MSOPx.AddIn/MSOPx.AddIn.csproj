@@ -225,6 +225,9 @@
     <Compile Include="ResourceDialog.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="SettingsDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="SyncDialog.cs">
       <SubType>Form</SubType>
     </Compile>

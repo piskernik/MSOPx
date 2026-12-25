@@ -640,4 +640,79 @@ Send the tasks first. You can import an existing OpenProject project into an emp
   <data name="NoResources" xml:space="preserve">
     <value>The plan has no work resources.</value>
   </data>
+  <data name="Setting_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Setting_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Setting_Outline" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="Setting_Dates" xml:space="preserve">
+    <value>Dates</value>
+  </data>
+  <data name="Setting_Relations" xml:space="preserve">
+    <value>Relations</value>
+  </data>
+  <data name="Setting_Effort" xml:space="preserve">
+    <value>Work</value>
+  </data>
+  <data name="Setting_Assignee" xml:space="preserve">
+    <value>Assignee</value>
+  </data>
+  <data name="Setting_Progress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="Setting_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Warning_KeptInOpenProject" xml:space="preserve">
+    <value>Changed in OpenProject and kept there: {0}</value>
+  </data>
+  <data name="NoteOff" xml:space="preserve">
+    <value>Switched off in the settings: {0}</value>
+  </data>
+  <data name="NoteOpenProjectWins" xml:space="preserve">
+    <value>OpenProject wins conflicts: {0}</value>
+  </data>
+  <data name="MSOPxSettingsButton" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="MSOPxSettingsButton_Tip" xml:space="preserve">
+    <value>Choose what is compared and who wins conflicts</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Settings for this plan</value>
+  </data>
+  <data name="Column_Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="Column_Direction" xml:space="preserve">
+    <value>Direction</value>
+  </data>
+  <data name="Column_Synced" xml:space="preserve">
+    <value>Compare</value>
+  </data>
+  <data name="Column_Winner" xml:space="preserve">
+    <value>Wins conflicts</value>
+  </data>
+  <data name="DirectionSend" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="DirectionGet" xml:space="preserve">
+    <value>Get</value>
+  </data>
+  <data name="SettingsHint" xml:space="preserve">
+    <value>Fields you switch off stay unchanged on both sides. New work packages still get name, type and outline. If OpenProject wins, its value stays there, and the plan is not changed. Spent time is switched under "Connect" with the number field.</value>
+  </data>
+  <data name="RelationsNeedDates" xml:space="preserve">
+    <value>Relations need dates: OpenProject moves the successors, and without dates MSOPx could not put them back. Switch dates on or relations off.</value>
+  </data>
+  <data name="Defaults" xml:space="preserve">
+    <value>Restore defaults</value>
+  </data>
+  <data name="SettingsUnreadable" xml:space="preserve">
+    <value>This plan holds settings of a newer version of MSOPx. Please update MSOPx, or open "Settings" and save them again.</value>
+  </data>
 </root>

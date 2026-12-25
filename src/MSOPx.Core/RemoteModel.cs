@@ -20,6 +20,10 @@ namespace MSOPx.Core
         public int LockVersion { get; set; }
         public string Subject { get; set; } = "";
         public int TypeId { get; set; }
+
+        /// <summary>True if the type has a single date.</summary>
+        public bool IsMilestone { get; set; }
+
         public int? ParentId { get; set; }
 
         /// <summary>For milestones both dates hold the single <c>date</c>.</summary>

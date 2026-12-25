@@ -341,6 +341,8 @@ namespace MSOPx.AddIn
                 ProjectName = project.ToString(),
                 Types = new TypeMapping(types[0].Id, types[1].Id, types[2].Id),
                 Fields = fields,
+                Sync = _old == null ? new SyncSettings() : _old.Sync,
+                UnknownSync = _old?.UnknownSync,
                 Assignees = _old == null || otherTarget ? new Dictionary<Guid, int>() : _old.Assignees,
             }.Write(_project);
             DialogResult = DialogResult.OK;

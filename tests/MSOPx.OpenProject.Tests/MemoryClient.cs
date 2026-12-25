@@ -95,11 +95,11 @@ internal sealed class MemoryClient : IOpenProjectClient
         wp.Subject = desired.Subject;
         wp.TypeId = desired.TypeId;
         wp.ParentId = parentId;
-        if (!desired.IsSummary)
+        if (!desired.IsSummary && desired.SendsSchedule)
         {
             wp.StartDate = desired.StartDate;
             wp.DueDate = desired.DueDate;
-            wp.ScheduleManually = true;
+            wp.ScheduleManually = desired.ScheduleManually;
             wp.IgnoreNonWorkingDays = desired.IgnoreNonWorkingDays;
         }
 

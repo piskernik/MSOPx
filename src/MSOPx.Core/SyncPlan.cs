@@ -155,7 +155,13 @@ namespace MSOPx.Core
         /// Create everything with true. For summaries OpenProject switches to false with the first child,
         /// so do not send the field again.
         /// </summary>
-        public bool ScheduleManually => true;
+        public bool ScheduleManually { get; internal set; } = true;
+
+        /// <summary>False if dates and scheduling must be left out because OpenProject keeps its own.</summary>
+        public bool SendsSchedule { get; internal set; } = true;
+
+        /// <summary>Parts of the <see cref="SyncState"/> that stay as they are, because the field was not sent.</summary>
+        internal Dictionary<PlanField, string> Carried { get; } = new Dictionary<PlanField, string>();
 
         public bool IgnoreNonWorkingDays { get; internal set; }
 
@@ -245,13 +251,17 @@ namespace MSOPx.Core
 
         /// <summary>The mapped user cannot be assigned in this project. The assignee stays as it is.</summary>
         AssigneeNotAvailable,
+
+        /// <summary>Changed in OpenProject, and by the settings OpenProject wins. See <see cref="SyncWarning.Field"/>.</summary>
+        KeptInOpenProject,
     }
 
     /// <summary>The user interface turns the code into a localized text.</summary>
     public sealed class SyncWarning
     {
-        internal SyncWarning(WarningCode code, Guid? taskGuid, int? workPackageId = null)
+        internal SyncWarning(WarningCode code, Guid? taskGuid, int? workPackageId = null, PlanField? field = null)
         {
+            Field = field;
             Code = code;
             TaskGuid = taskGuid;
             WorkPackageId = workPackageId;
@@ -263,5 +273,6 @@ namespace MSOPx.Core
         public Guid? TaskGuid { get; }
 
         public int? WorkPackageId { get; }
+        public PlanField? Field { get; }
     }
 }

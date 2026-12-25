@@ -92,6 +92,7 @@ namespace MSOPx.AddIn
             int writing = rows.Count(r => r.CanSelect);
             Message = writing > 0 ? Texts.Format("ChangesFound", writing)
                 : Texts.Get(rows.Count > 0 ? "OnlyNotices" : "NoChanges");
+            Message += SettingsNote(f => f != PlanField.Progress && f != PlanField.Status);
         }
 
         /// <summary>Leaves out what goes without saying.</summary>

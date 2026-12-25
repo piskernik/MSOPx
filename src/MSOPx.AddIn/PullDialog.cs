@@ -39,7 +39,7 @@ namespace MSOPx.AddIn
 
         protected override void ShowChanges()
         {
-            _items = PullDiff.Compute(Plan, Remote);
+            _items = PullDiff.Compute(Plan, Remote, Settings.Sync);
             Dictionary<Guid, string> names = Plan.Tasks.ToDictionary(t => t.Guid, t => t.Name);
             Grid.Rows.Clear();
             foreach (PullItem item in _items)
@@ -53,6 +53,7 @@ namespace MSOPx.AddIn
             Message = _items.Count == 0
                 ? Texts.Get(PullDiff.HasLinkedTasks(Plan, Remote) ? "NothingToPull" : "NothingLinked")
                 : Texts.Format("PullFound", _items.Count) + Environment.NewLine + Texts.Get("ProgressMeaning");
+            Message += SettingsNote(f => f == PlanField.Progress || f == PlanField.Status);
         }
 
         private static string Describe(PullItem item, int percent, string status, double? spent)

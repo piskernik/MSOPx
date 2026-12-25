@@ -1,4 +1,4 @@
-﻿using MSOPx.Core;
+using MSOPx.Core;
 
 namespace MSOPx.Core.Tests;
 
@@ -116,7 +116,7 @@ public class EffortTests
     {
         PlanTask task = Task(0);
         _w.Send();
-        task.SyncStateText = World.OldState(task);
+        task.SyncStateText = _w.OldState(task);
         Assert.Empty(_w.Diff().StateUpdates);
         task.WorkMinutes = 960;
 
@@ -131,7 +131,7 @@ public class EffortTests
     {
         PlanTask task = Task(0);
         _w.Send();
-        task.SyncStateText = World.OldState(task);
+        task.SyncStateText = _w.OldState(task);
         _w.Wp(task).Subject = "Changed in OpenProject";
 
         Assert.Equal(SyncAction.Conflict, SingleItem().Action);

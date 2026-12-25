@@ -6,11 +6,23 @@ using System.Text;
 namespace MSOPx.Core
 {
     /// <summary>
-    /// State of the last sync, stored in the plan as <c>v1|GUID|lockVersion|hash</c>, or if MSOPx has set the
-    /// effort or the assignee as <c>v2|GUID|lockVersion|hash|hours|assignee id</c>. An empty part means "not set".
+    /// What OpenProject held after the last sync, field by field, stored in the plan as
+    /// <c>v3|GUID|lockVersion|name|type|parent|dates|hours|assignee id</c>. An empty part means "not set by MSOPx".
+    /// Version 0.11 and before wrote one hash for the first four fields: <c>v1|GUID|lockVersion|hash</c> and
+    /// <c>v2|GUID|lockVersion|hash|hours|assignee id</c>. Both are still read.
     /// </summary>
     public sealed class SyncState
     {
+        /// <summary>Never equal to a real value: changed in OpenProject at a time when only the common hash was known.</summary>
+        private const string Unknown = "?";
+
+        /// <summary>OpenProject derives the dates of summaries, so they tell nothing.</summary>
+        private const string Derived = "s";
+
+        /// <summary>Name, type, parent, dates. Null for the old versions.</summary>
+        private readonly string[]? _fields;
+
+        /// <summary>A state in the format of version 0.11.</summary>
         public SyncState(Guid taskGuid, int lockVersion, string hash, decimal? estimatedHours = null, int? assigneeId = null)
         {
             TaskGuid = taskGuid;
@@ -20,8 +32,16 @@ namespace MSOPx.Core
             AssigneeId = assigneeId;
         }
 
+        private SyncState(Guid taskGuid, int lockVersion, string[] fields, string hours, string assignee)
+            : this(taskGuid, lockVersion, "", ParseHours(hours), ParseId(assignee))
+        {
+            _fields = fields;
+        }
+
         public Guid TaskGuid { get; }
         public int LockVersion { get; }
+
+        /// <summary>Empty in the current format.</summary>
         public string Hash { get; }
 
         /// <summary>The effort as set by MSOPx, otherwise null.</summary>
@@ -32,10 +52,16 @@ namespace MSOPx.Core
 
         /// <summary>The state to store once <paramref name="workPackage"/> has been written and read back.</summary>
         /// <param name="desired">What was sent, null if nothing.</param>
-        public static SyncState For(PlanTask task, RemoteWorkPackage workPackage, DesiredWorkPackage? desired) =>
-            new SyncState(task.Guid, workPackage.LockVersion, HashOf(workPackage, task.IsSummary),
-                desired?.EstimatedHours == null ? null : workPackage.EstimatedHours,
-                desired?.Assignee == null ? null : workPackage.AssigneeId);
+        public static SyncState For(PlanTask task, RemoteWorkPackage workPackage, DesiredWorkPackage? desired)
+        {
+            string Part(PlanField field, bool isSet = true) =>
+                desired != null && desired.Carried.TryGetValue(field, out string? carried) ? carried
+                : isSet ? Text(field, workPackage, task.IsSummary) : "";
+
+            return new SyncState(task.Guid, workPackage.LockVersion,
+                new[] { Part(PlanField.Name), Part(PlanField.Type), Part(PlanField.Outline), Part(PlanField.Dates) },
+                Part(PlanField.Effort, desired?.EstimatedHours != null), Part(PlanField.Assignee, desired?.Assignee != null));
+        }
 
         /// <summary>The one notation used everywhere: OpenProject's exact filter is case-sensitive.</summary>
         public static string FormatGuid(Guid guid) => guid.ToString("D").ToUpperInvariant();
@@ -44,55 +70,116 @@ namespace MSOPx.Core
         {
             state = null;
             string[] parts = (text ?? "").Split('|');
-            bool hasDetails = parts.Length == 6 && parts[0] == "v2";
-            if (!(hasDetails || (parts.Length == 4 && parts[0] == "v1")) || !Guid.TryParse(parts[1], out Guid guid)
+            bool isKnown = (parts[0] == "v1" && parts.Length == 4) || (parts[0] == "v2" && parts.Length == 6)
+                || (parts[0] == "v3" && parts.Length == 9);
+            if (!isKnown || !Guid.TryParse(parts[1], out Guid guid)
                 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int lockVersion))
             {
                 return false;
             }
 
-            decimal? hours = null;
-            int? assignee = null;
-            if (hasDetails)
-            {
-                hours = decimal.TryParse(parts[4], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
-                    out decimal h) ? h : (decimal?)null;
-                assignee = int.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out int a) ? a : (int?)null;
-            }
-
-            state = new SyncState(guid, lockVersion, parts[3], hours, assignee);
+            state = parts[0] == "v3"
+                ? new SyncState(guid, lockVersion, new[] { parts[3], parts[4], parts[5], parts[6] }, parts[7], parts[8])
+                : parts[0] == "v2" ? new SyncState(guid, lockVersion, parts[3], ParseHours(parts[4]), ParseId(parts[5]))
+                : new SyncState(guid, lockVersion, parts[3]);
             return true;
         }
 
         public override string ToString()
         {
-            string common = string.Join("|", FormatGuid(TaskGuid), LockVersion.ToString(CultureInfo.InvariantCulture), Hash);
-            return EstimatedHours == null && AssigneeId == null
-                ? "v1|" + common
-                : string.Join("|", "v2", common, FormatHours(EstimatedHours),
-                    AssigneeId?.ToString(CultureInfo.InvariantCulture));
+            string common = FormatGuid(TaskGuid) + "|" + LockVersion.ToString(CultureInfo.InvariantCulture) + "|";
+            string details = "|" + FormatHours(EstimatedHours) + "|" + AssigneeId?.ToString(CultureInfo.InvariantCulture);
+            return _fields != null ? "v3|" + common + string.Join("|", _fields) + details
+                : EstimatedHours == null && AssigneeId == null ? "v1|" + common + Hash
+                : "v2|" + common + Hash + details;
+        }
+
+        /// <summary>True if the field no longer holds what MSOPx knows of, so somebody changed it in OpenProject.</summary>
+        internal bool IsForeign(PlanField field, RemoteWorkPackage workPackage)
+        {
+            switch (field)
+            {
+                case PlanField.Effort:
+                    return EstimatedHours != workPackage.EstimatedHours;
+                case PlanField.Assignee:
+                    return AssigneeId != workPackage.AssigneeId;
+            }
+
+            if (_fields == null)
+            {
+                return !Matches(workPackage);
+            }
+
+            string known = _fields[(int)field];
+            return known.Length == 0 ? workPackage.StartDate != null || workPackage.DueDate != null
+                : known != Derived && known != Text(field, workPackage, isSummary: false);
+        }
+
+        /// <summary>The part to store again for a field that is not sent.</summary>
+        internal string Carry(PlanField field, RemoteWorkPackage workPackage)
+        {
+            switch (field)
+            {
+                case PlanField.Effort:
+                    return FormatHours(EstimatedHours) ?? "";
+                case PlanField.Assignee:
+                    return AssigneeId?.ToString(CultureInfo.InvariantCulture) ?? "";
+                default:
+                    return _fields != null ? _fields[(int)field]
+                        : Matches(workPackage) ? Text(field, workPackage, isSummary: false) : Unknown;
+            }
+        }
+
+        internal static string Text(PlanField field, RemoteWorkPackage wp, bool isSummary)
+        {
+            switch (field)
+            {
+                case PlanField.Name:
+                    // Short, and free of the separator.
+                    return Sha256(wp.Subject).Substring(0, 16);
+                case PlanField.Type:
+                    return wp.TypeId.ToString(CultureInfo.InvariantCulture);
+                case PlanField.Outline:
+                    return wp.ParentId?.ToString(CultureInfo.InvariantCulture) ?? "-";
+                case PlanField.Dates:
+                    return isSummary ? Derived
+                        : FormatDate(wp.StartDate) + "/" + FormatDate(wp.DueDate) + (wp.ScheduleManually ? "" : "a");
+                case PlanField.Effort:
+                    return FormatHours(wp.EstimatedHours) ?? "";
+                case PlanField.Assignee:
+                    return wp.AssigneeId?.ToString(CultureInfo.InvariantCulture) ?? "";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(field));
+            }
         }
 
         /// <summary>
-        /// True if the fields led by Project are unchanged since the last sync. Both hash forms count,
-        /// because the task may have turned from a leaf into a summary or back in the meantime.
+        /// For the old versions. Both hash forms count, because the task may have turned from a leaf into a
+        /// summary or back in the meantime.
         /// </summary>
-        internal bool Matches(RemoteWorkPackage workPackage) =>
+        private bool Matches(RemoteWorkPackage workPackage) =>
             Hash == HashOf(workPackage, isSummary: false) || Hash == HashOf(workPackage, isSummary: true);
 
-        private static string HashOf(RemoteWorkPackage wp, bool isSummary)
+        // The subject comes last because it is the only part that may contain the separator.
+        private static string HashOf(RemoteWorkPackage wp, bool isSummary) => Sha256(string.Join("|",
+            wp.TypeId.ToString(CultureInfo.InvariantCulture),
+            wp.ParentId?.ToString(CultureInfo.InvariantCulture),
+            isSummary ? "summary" : FormatDate(wp.StartDate) + "/" + FormatDate(wp.DueDate),
+            wp.Subject));
+
+        private static string Sha256(string text)
         {
-            // The subject comes last because it is the only part that may contain the separator.
-            string text = string.Join("|",
-                wp.TypeId.ToString(CultureInfo.InvariantCulture),
-                wp.ParentId?.ToString(CultureInfo.InvariantCulture),
-                isSummary ? "summary" : FormatDate(wp.StartDate) + "/" + FormatDate(wp.DueDate),
-                wp.Subject);
             using (SHA256 sha = SHA256.Create())
             {
                 return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "");
             }
         }
+
+        private static decimal? ParseHours(string text) => decimal.TryParse(text, NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture, out decimal hours) ? hours : (decimal?)null;
+
+        private static int? ParseId(string text) =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? id : (int?)null;
 
         internal static string? FormatHours(decimal? hours) => hours?.ToString("0.##", CultureInfo.InvariantCulture);
 

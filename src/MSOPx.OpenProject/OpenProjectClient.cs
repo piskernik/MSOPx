@@ -229,7 +229,7 @@ namespace MSOPx.OpenProject
             };
 
             // OpenProject derives the schedule of summaries from their children.
-            if (!desired.IsSummary)
+            if (!desired.IsSummary && desired.SendsSchedule)
             {
                 body["scheduleManually"] = desired.ScheduleManually;
                 body["ignoreNonWorkingDays"] = desired.IgnoreNonWorkingDays;
@@ -282,7 +282,7 @@ namespace MSOPx.OpenProject
             Check("type", wp.TypeId == desired.TypeId);
             Check("parent", wp.ParentId == parentId);
             Check(project.GuidField, wp.MspGuid == SyncState.FormatGuid(taskGuid));
-            if (!desired.IsSummary)
+            if (!desired.IsSummary && desired.SendsSchedule)
             {
                 Check("scheduleManually", wp.ScheduleManually == desired.ScheduleManually);
                 Check("ignoreNonWorkingDays", wp.IgnoreNonWorkingDays == desired.IgnoreNonWorkingDays);
@@ -306,6 +306,7 @@ namespace MSOPx.OpenProject
                 LockVersion = json.Int("lockVersion") ?? throw ApiConnection.Unexpected("The answer has no lock version."),
                 Subject = json.Text("subject") ?? "",
                 TypeId = json.RequiredLinkId("type"),
+                IsMilestone = isMilestone,
                 ParentId = json.LinkId("parent"),
                 StartDate = json.Date(isMilestone ? "date" : "startDate"),
                 DueDate = json.Date(isMilestone ? "date" : "dueDate"),

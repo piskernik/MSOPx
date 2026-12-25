@@ -68,7 +68,7 @@ Große Pläne brauchen einige Minuten. Du kannst jederzeit abbrechen und später
 
 | Aktion | Bedeutung |
 |---|---|
-| Konflikt | Das Arbeitspaket wurde auch in OpenProject geändert. Beim Senden gewinnt Project, außer du wählst die Zeile ab. |
+| Konflikt | Das Arbeitspaket wurde auch in OpenProject geändert. Beim Senden gewinnt Project, außer du wählst die Zeile ab oder stellst es unter **Einstellungen** anders ein. |
 | In OpenProject nicht gefunden | Das Arbeitspaket wurde gelöscht oder verschoben. MSOPx sendet diese Zeile nicht. Markiere sie unter **Senden** und klicke auf **Verknüpfung lösen**, dann bietet MSOPx an, das Arbeitspaket neu anzulegen. |
 | Nicht in diesem Plan | Das Arbeitspaket hat keinen Vorgang mehr oder gehört zu einem anderen Plan. MSOPx ändert es nicht. |
 
@@ -99,6 +99,17 @@ Würden sich dadurch Termine verschieben, nimmt MSOPx die Übernahme zurück und
 OpenProject berechnet den Fortschritt aus Aufwand oder Status, Project aus der Dauer. Dieselbe Zahl kann also Unterschiedliches bedeuten.
 
 Gebuchte Zeiten stehen als Stunden im gewählten Zahlenfeld, bei übergeordneten Arbeitspaketen einschließlich der untergeordneten. Die Ist-Arbeit in Project ändert MSOPx nicht. Hast du den Plan mit einer Version vor 0.11 verbunden, öffne einmal **Verbinden** und wähle ein Zahlenfeld. Dein OpenProject-Konto muss die Zeiten sehen dürfen.
+
+## Einstellungen
+
+Unter **Einstellungen** legst du für jedes Feld fest, ob MSOPx es abgleicht und wer bei Konflikten gewinnt. Die Einstellungen gelten für diesen Plan und werden mit ihm gespeichert. Speichere den Plan danach.
+
+- **Abgleichen aus:** Das Feld bleibt auf beiden Seiten unverändert. Neue Arbeitspakete bekommen trotzdem Name, Typ und Gliederung, aber zum Beispiel keine Termine, wenn diese ausgeschaltet sind.
+- **OpenProject gewinnt:** Wurde der Wert dort geändert, bleibt er stehen. Auch der Plan ändert sich nicht, die Vorschau zeigt einen Hinweis. Die übrigen Felder sendet MSOPx wie gewohnt.
+- **Beziehungen brauchen Termine:** Schaltest du Termine aus, schalte auch Beziehungen aus.
+- **Gebuchte Zeiten** schaltest du unter **Verbinden** mit dem Zahlenfeld ab.
+
+Vorschau, Senden und Holen zeigen an, was von den Vorgaben abweicht. **Vorgaben wiederherstellen** und **Speichern** setzt alles zurück.
 
 ## Wenn etwas nicht klappt
 

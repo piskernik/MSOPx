@@ -36,6 +36,7 @@ namespace MSOPx.Core
                 linker.Linked.TryGetValue(task.Guid, out RemoteWorkPackage? current);
                 MapEffort(task, desired, current, options);
                 MapAssignee(task, desired, current, remote, options, result);
+                ApplySettings(task, desired, current, options.Settings, result);
                 result.DesiredMap[task.Guid] = desired;
                 Compare(task, desired, linker, result);
             }
@@ -50,7 +51,11 @@ namespace MSOPx.Core
                 }
             }
 
-            RelationDiff.Compute(plan, remote, tasks, result);
+            if (options.Settings.IsSynced(PlanField.Relations))
+            {
+                RelationDiff.Compute(plan, remote, tasks, result);
+            }
+
             return result;
         }
 
@@ -141,10 +146,14 @@ namespace MSOPx.Core
             return desired;
         }
 
+        private static string CarryDetail(PlanTask task, PlanField field, RemoteWorkPackage? wp) =>
+            wp == null ? "" : Carry(TaskLinker.StateOf(task), field, wp);
+
         private static void MapEffort(PlanTask task, DesiredWorkPackage desired, RemoteWorkPackage? current, SyncOptions options)
         {
-            if (!options.SendEffort)
+            if (!options.SendEffort || !options.Settings.IsSynced(PlanField.Effort))
             {
+                desired.Carried[PlanField.Effort] = CarryDetail(task, PlanField.Effort, current);
                 return;
             }
 
@@ -158,7 +167,7 @@ namespace MSOPx.Core
 
             // OpenProject refuses an effort of zero for work that has begun.
             desired.EstimatedHours = Math.Max(RemoteWorkPackage.RoundHours(task.WorkMinutes / 60), 0.01m);
-            if (options.CanWriteProgress && current?.PercentageDone == null && task.PercentComplete > 0)
+            if (options.CanWriteProgress && options.Settings.IsSynced(PlanField.Progress) && current?.PercentageDone == null && task.PercentComplete > 0)
             {
                 desired.InitialPercentageDone = task.PercentComplete;
             }
@@ -167,8 +176,9 @@ namespace MSOPx.Core
         private static void MapAssignee(PlanTask task, DesiredWorkPackage desired, RemoteWorkPackage? current,
             RemoteSnapshot remote, SyncOptions options, SyncPlan result)
         {
-            if (options.Assignees.Count == 0 || task.IsSummary)
+            if (options.Assignees.Count == 0 || task.IsSummary || !options.Settings.IsSynced(PlanField.Assignee))
             {
+                desired.Carried[PlanField.Assignee] = CarryDetail(task, PlanField.Assignee, current);
                 return;
             }
 
@@ -230,36 +240,140 @@ namespace MSOPx.Core
             }
 
             SyncState? state = TaskLinker.StateOf(task);
-            bool remoteUnchanged = state != null && state.Matches(wp);
             List<FieldChange> changes = Changes(desired, wp);
+
+            // Without a state there is no evidence of a change in OpenProject, so it is a plain update.
+            bool isConflict = state != null && changes.Any(c => GroupOf(c.Field) is PlanField f && state.IsForeign(f, wp));
             if (TaskLinker.GuidOf(wp) != task.Guid)
             {
                 changes.Add(new FieldChange(SyncField.MspGuid, wp.MspGuid, SyncState.FormatGuid(task.Guid)));
             }
 
-            if (changes.Count == 0)
+            if (changes.Count > 0)
             {
-                bool detailsKnown = (desired.EstimatedHours == null || desired.EstimatedHours == state?.EstimatedHours)
-                    && (desired.Assignee == null || desired.Assignee.Id == state?.AssigneeId);
-                if (!remoteUnchanged || !detailsKnown || task.WorkPackageIdText != wp.Id.ToString(CultureInfo.InvariantCulture))
+                result.ItemList.Add(new SyncItem(isConflict ? SyncAction.Conflict : SyncAction.Update, task.Guid, wp.Id,
+                    wp.LockVersion, desired.Subject, changes));
+                return;
+            }
+
+            bool IsOutdated(PlanField field) => !desired.Carried.ContainsKey(field) && state!.IsForeign(field, wp);
+            if (state == null || IsOutdated(PlanField.Name) || IsOutdated(PlanField.Type) || IsOutdated(PlanField.Outline)
+                || (!task.IsSummary && IsOutdated(PlanField.Dates))
+                || (desired.EstimatedHours != null && IsOutdated(PlanField.Effort))
+                || (desired.Assignee != null && IsOutdated(PlanField.Assignee))
+                || task.WorkPackageIdText != wp.Id.ToString(CultureInfo.InvariantCulture))
+            {
+                result.StateUpdateList.Add(task.Guid);
+            }
+        }
+
+        /// <summary>Leaves out what is switched off, and what was changed in OpenProject if that wins.</summary>
+        private static void ApplySettings(PlanTask task, DesiredWorkPackage desired, RemoteWorkPackage? wp,
+            SyncSettings settings, SyncPlan result)
+        {
+            if (wp == null)
+            {
+                if (!settings.IsSynced(PlanField.Dates))
                 {
-                    result.StateUpdateList.Add(task.Guid);
+                    desired.StartDate = desired.DueDate = null;
+                    desired.IgnoreNonWorkingDays = desired.SendsSchedule = false;
+                    desired.Carried[PlanField.Dates] = "";
                 }
 
                 return;
             }
 
-            // Without a state there is no evidence of a change in OpenProject, so it is a plain update.
-            bool overwrites = changes.Any(c =>
-                (c.Field == SyncField.EstimatedTime && IsForeign(wp.EstimatedHours, state?.EstimatedHours))
-                || (c.Field == SyncField.Assignee && IsForeign(wp.AssigneeId, state?.AssigneeId)));
-            SyncAction action = state == null || (remoteUnchanged && !overwrites) ? SyncAction.Update : SyncAction.Conflict;
-            result.ItemList.Add(new SyncItem(action, task.Guid, wp.Id, wp.LockVersion, desired.Subject, changes));
+            SyncState? state = TaskLinker.StateOf(task);
+
+            // The type comes first, because it decides about the form of the dates.
+            foreach (PlanField field in new[] { PlanField.Type, PlanField.Name, PlanField.Outline, PlanField.Dates,
+                PlanField.Effort, PlanField.Assignee })
+            {
+                bool isOff = !settings.IsSynced(field);
+                bool isKept = !isOff && settings.OpenProjectWins.Contains(field) && state != null && state.IsForeign(field, wp)
+                    && Changes(desired, wp).Any(c => GroupOf(c.Field) == field);
+                if (!isOff && !isKept)
+                {
+                    continue;
+                }
+
+                if (!desired.Carried.ContainsKey(field))
+                {
+                    desired.Carried[field] = Carry(state, field, wp);
+                }
+
+                Keep(desired, field, wp, isOff);
+                if (isKept)
+                {
+                    result.WarningList.Add(new SyncWarning(WarningCode.KeptInOpenProject, task.Guid, field: field));
+                }
+            }
         }
 
-        /// <summary>True if the value in OpenProject was not set by MSOPx.</summary>
-        private static bool IsForeign<T>(T? current, T? sent) where T : struct =>
-            sent == null ? current != null : !sent.Equals(current);
+        private static string Carry(SyncState? state, PlanField field, RemoteWorkPackage wp) =>
+            state != null ? state.Carry(field, wp)
+            : field == PlanField.Effort || field == PlanField.Assignee ? ""
+            : SyncState.Text(field, wp, isSummary: false);
+
+        /// <summary>Aims at the value OpenProject has already.</summary>
+        private static void Keep(DesiredWorkPackage desired, PlanField field, RemoteWorkPackage wp, bool isOff)
+        {
+            switch (field)
+            {
+                case PlanField.Name:
+                    desired.Subject = wp.Subject;
+                    break;
+                case PlanField.Type:
+                    desired.TypeId = wp.TypeId;
+                    if (!desired.IsSummary)
+                    {
+                        desired.IsMilestone = wp.IsMilestone;
+                        desired.StartDate = wp.IsMilestone ? desired.DueDate : desired.StartDate;
+                    }
+
+                    break;
+                case PlanField.Outline:
+                    desired.ParentId = wp.ParentId;
+                    desired.ParentTaskGuid = null;
+                    break;
+                case PlanField.Dates:
+                    desired.StartDate = wp.StartDate;
+                    desired.DueDate = wp.DueDate;
+                    desired.ScheduleManually = wp.ScheduleManually;
+                    desired.IgnoreNonWorkingDays = wp.IgnoreNonWorkingDays;
+
+                    // Dates kept in a conflict are needed to put a successor back after a new relation.
+                    desired.SendsSchedule = !isOff && wp.ScheduleManually;
+                    break;
+                case PlanField.Effort:
+                    desired.EstimatedHours = null;
+                    desired.InitialPercentageDone = null;
+                    desired.ClearsEffort = false;
+                    break;
+                case PlanField.Assignee:
+                    desired.Assignee = null;
+                    desired.ClearsAssignee = false;
+                    break;
+            }
+        }
+
+        /// <summary>The setting a change belongs to, null if it has none.</summary>
+        private static PlanField? GroupOf(SyncField field)
+        {
+            switch (field)
+            {
+                case SyncField.Subject: return PlanField.Name;
+                case SyncField.Type: return PlanField.Type;
+                case SyncField.Parent: return PlanField.Outline;
+                case SyncField.StartDate:
+                case SyncField.DueDate:
+                case SyncField.ScheduleManually:
+                case SyncField.IgnoreNonWorkingDays: return PlanField.Dates;
+                case SyncField.EstimatedTime: return PlanField.Effort;
+                case SyncField.Assignee: return PlanField.Assignee;
+                default: return null;
+            }
+        }
 
         private static List<FieldChange> Changes(DesiredWorkPackage desired, RemoteWorkPackage? wp)
         {
@@ -276,7 +390,7 @@ namespace MSOPx.Core
             Add(SyncField.Subject, wp?.Subject, desired.Subject);
             Add(SyncField.Type, Text(wp?.TypeId), Text(desired.TypeId));
             Add(SyncField.Parent, Text(wp?.ParentId), Text(desired.ParentId), force: desired.ParentTaskGuid != null);
-            if (!desired.IsSummary)
+            if (!desired.IsSummary && desired.SendsSchedule)
             {
                 Add(SyncField.StartDate, SyncState.FormatDate(wp?.StartDate), SyncState.FormatDate(desired.StartDate));
                 Add(SyncField.DueDate, SyncState.FormatDate(wp?.DueDate), SyncState.FormatDate(desired.DueDate));

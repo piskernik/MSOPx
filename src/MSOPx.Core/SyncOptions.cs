@@ -14,5 +14,7 @@ namespace MSOPx.Core
 
         /// <summary>User, group or placeholder id by resource. Empty: assignees are not compared.</summary>
         public Dictionary<Guid, int> Assignees { get; } = new Dictionary<Guid, int>();
+
+        public SyncSettings Settings { get; set; } = new SyncSettings();
     }
 }

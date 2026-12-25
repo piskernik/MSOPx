@@ -104,7 +104,7 @@ namespace MSOPx.Core
                 // Changing only the lag does not move a manually scheduled successor.
                 bool becomesFollows = type == RemoteRelation.Follows
                     && (current == null || Normalize(current.Type) != RemoteRelation.Follows);
-                if (becomesFollows && !successor.IsSummary && restore.Add(successor.Guid))
+                if (becomesFollows && !successor.IsSummary && result.DesiredMap[successor.Guid].SendsSchedule && restore.Add(successor.Guid))
                 {
                     result.RestoreList.Add(successor.Guid);
                 }

@@ -99,6 +99,18 @@ namespace MSOPx.AddIn
         /// <summary>Also called by the constructor, before the one of the derived class has run.</summary>
         protected abstract void UpdateActions(bool idle);
 
+        /// <summary>Tells what differs from the default settings, so that nobody misses it. Empty for the defaults.</summary>
+        protected string SettingsNote(Func<PlanField, bool> isRelevant)
+        {
+            string Names(IEnumerable<PlanField> fields) =>
+                string.Join(", ", fields.Where(isRelevant).OrderBy(f => f).Select(f => Texts.Get("Setting_" + f)));
+
+            string off = Names(Enum.GetValues(typeof(PlanField)).Cast<PlanField>().Where(f => !_settings.Sync.IsSynced(f)));
+            string wins = Names(_settings.Sync.OpenProjectWins.Where(_settings.Sync.IsSynced));
+            return (off.Length == 0 ? "" : Environment.NewLine + Texts.Format("NoteOff", off))
+                + (wins.Length == 0 ? "" : Environment.NewLine + Texts.Format("NoteOpenProjectWins", wins));
+        }
+
         protected static string Lines(IEnumerable<string> lines) => string.Join(Environment.NewLine, lines);
 
         /// <summary>Adds a row. Without a check box if it cannot be selected.</summary>
@@ -231,7 +243,7 @@ namespace MSOPx.AddIn
 
             // The settings may be outdated: types and the custom field can change in OpenProject at any time.
             string guidField = null;
-            var options = new SyncOptions();
+            var options = new SyncOptions { Settings = _settings.Sync };
             foreach (int type in new[] { _settings.Types.TaskTypeId, _settings.Types.MilestoneTypeId, _settings.Types.SummaryTypeId }.Distinct())
             {
                 TypeCheck check = await _client.CheckTypeAsync(_settings.ProjectId, type, cancellation);

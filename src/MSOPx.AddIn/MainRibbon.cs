@@ -53,6 +53,9 @@ namespace MSOPx.AddIn
         public void OnResourcesClick(Office.IRibbonControl control) => Run(project => Compare(project,
             (settings, token) => new ResourceDialog(project, settings, token)));
 
+        public void OnSettingsClick(Office.IRibbonControl control) => Run(project => Compare(project,
+            (settings, token) => new SettingsDialog(project, settings)));
+
         private static bool Connect(MSProject.Project project)
         {
             using (var dialog = new ConnectDialog(project))
@@ -79,6 +82,13 @@ namespace MSOPx.AddIn
 
             using (Form dialog = create(settings, token))
             {
+                if (settings.Sync == null && !(dialog is SettingsDialog))
+                {
+                    // Guessing could overwrite what the user wanted to protect.
+                    Show(Texts.Get("SettingsUnreadable"), MessageBoxIcon.Warning);
+                    return;
+                }
+
                 dialog.ShowDialog(new ProjectWindow());
             }
         }

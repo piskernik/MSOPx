@@ -68,7 +68,7 @@ Large plans take several minutes. You can cancel at any time and send again late
 
 | Action | Meaning |
 |---|---|
-| Conflict | The work package was also changed in OpenProject. Project wins when you send, unless you clear the row. |
+| Conflict | The work package was also changed in OpenProject. Project wins when you send, unless you clear the row or choose otherwise under **Settings**. |
 | Not found in OpenProject | The work package was deleted or moved. MSOPx does not send this row. Select it under **Send** and click **Remove link**, then MSOPx offers to create the work package again. |
 | Not in this plan | The work package has no task any more or belongs to another plan. MSOPx does not change it. |
 
@@ -99,6 +99,17 @@ If this would move dates, MSOPx reverts the change and clears the rows that caus
 OpenProject calculates progress from work or status, Project from duration. The same number can therefore mean different things.
 
 Spent time is stored as hours in the chosen number field. For parents it includes the children. MSOPx does not change the actual work in Project. If you connected the plan with a version before 0.11, open **Connect** once and choose a number field. Your OpenProject account must be allowed to see spent time.
+
+## Settings
+
+Under **Settings** you choose for each field whether MSOPx compares it and who wins conflicts. The settings apply to this plan and are stored in it. Save the plan afterwards.
+
+- **Compare off:** The field stays unchanged on both sides. New work packages still get name, type and outline, but no dates, for example, if these are switched off.
+- **OpenProject wins:** If the value was changed there, it stays. The plan does not change either, and the preview shows a note. MSOPx sends the other fields as usual.
+- **Relations need dates:** If you switch dates off, switch relations off too.
+- **Spent time** is switched off under **Connect** with the number field.
+
+Preview, Send and Get show what differs from the defaults. **Restore defaults** and **Save** reset everything.
 
 ## Troubleshooting
 

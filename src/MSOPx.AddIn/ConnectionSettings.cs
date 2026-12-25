@@ -34,6 +34,12 @@ namespace MSOPx.AddIn
         /// <summary>User, group or placeholder id by resource. One property each, their length is limited.</summary>
         public Dictionary<Guid, int> Assignees = new Dictionary<Guid, int>();
 
+        /// <summary>What to compare. Null if the plan holds settings this version does not understand.</summary>
+        public SyncSettings Sync = new SyncSettings();
+
+        /// <summary>Kept as it is while <see cref="Sync"/> is null.</summary>
+        public string UnknownSync;
+
         /// <summary>Null if the plan is not connected.</summary>
         public static ConnectionSettings Read(MSProject.Project project)
         {
@@ -58,6 +64,7 @@ namespace MSOPx.AddIn
                 }
             }
 
+            bool isReadable = SyncSettings.TryParse(Text("Settings"), out SyncSettings sync);
             return new ConnectionSettings
             {
                 Url = Text("Url"),
@@ -72,6 +79,8 @@ namespace MSOPx.AddIn
                     Spent = Number("FieldSpent", 0),
                 },
                 Assignees = assignees,
+                Sync = isReadable ? sync : null,
+                UnknownSync = isReadable ? null : Text("Settings"),
             };
         }
 
@@ -103,6 +112,16 @@ namespace MSOPx.AddIn
             Set("FieldStatus", Fields.Status);
             Set("FieldState", Fields.State);
             Set("FieldSpent", Fields.Spent);
+            string settings = Sync == null ? UnknownSync : Sync.ToString();
+            if (settings.Length > 0)
+            {
+                Set("Settings", settings);
+            }
+            else if (existing.ContainsKey("Settings"))
+            {
+                properties[Prefix + "Settings"].Delete();
+            }
+
             foreach (KeyValuePair<Guid, int> pair in Assignees)
             {
                 Set(Resource + pair.Key.ToString("D"), pair.Value);
