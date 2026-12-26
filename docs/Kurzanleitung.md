@@ -55,7 +55,7 @@ MSOPx belegt drei Textfelder je Vorgang, voreingestellt `Text28` bis `Text30`, u
 2. Klicke auf **Holen**. MSOPx zeigt alle Arbeitspakete. Wähle aus, was in den Plan soll. Übergeordnete und untergeordnete Zeilen werden zusammen aus- und abgewählt.
 3. Soll die Reihenfolge einer Ansicht aus OpenProject entsprechen, wähle sie unter der Tabelle.
 4. Sollen die zugewiesenen Personen mitkommen, klicke auf **Fehlende Personen anlegen** und wähle sie aus.
-5. Klicke auf **Importieren**. Die Vorgänge erscheinen nach und nach im Plan. **Abbrechen** entfernt sie wieder.
+5. Klicke auf **Importieren**. Die Vorgänge erscheinen nach und nach im Plan. **Abbrechen** entfernt sie wieder. Solange der Import läuft, speichert Project den Plan nicht automatisch.
 6. Speichere den Plan. In ihm stehen die Verknüpfungen zu den Arbeitspaketen.
 
 Übernommen werden Gliederung, Termine, Meilensteine, Aufwand, zugewiesene Person, Status, Fortschritt und Beziehungen vom Typ „Nachfolger von“. In OpenProject ändert der Import nichts. Die „MSP GUID“ bekommt ein Arbeitspaket erst, wenn du zum ersten Mal eine Änderung daran sendest.

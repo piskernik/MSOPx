@@ -1086,6 +1086,9 @@ Switch the option off?</value>
   <data name="ImportCancelled" xml:space="preserve">
     <value>Cancelled. The plan is empty again.</value>
   </data>
+  <data name="ImportCancelledSaved" xml:space="preserve">
+    <value>Cancelled. The plan is empty again, but Project had saved it meanwhile. Save it again, otherwise the file keeps a part of the import.</value>
+  </data>
   <data name="PeopleHintHere" xml:space="preserve">
     <value>Choose who becomes a resource in the plan. They are created together with the selected rows. Names in bold differ from OpenProject.</value>
   </data>

@@ -197,7 +197,7 @@ namespace MSOPx.AddIn
             catch (OperationCanceledException)
             {
                 SetCompact(false);
-                Message = Texts.Get("ImportCancelled");
+                Message = Texts.Get(Adapter.WasSavedMeanwhile ? "ImportCancelledSaved" : "ImportCancelled");
                 return;
             }
             catch

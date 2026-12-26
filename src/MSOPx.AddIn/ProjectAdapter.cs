@@ -759,7 +759,7 @@ namespace MSOPx.AddIn
 
         /// <summary>
         /// Creates the rows as tasks, as a single undo step. Tasks are scheduled automatically. Where that
-        /// would move the dates of OpenProject, the task is scheduled manually instead.
+        /// would move the dates of OpenProject, the task is scheduled manually instead. Nothing can be saved meanwhile.
         /// </summary>
         /// <param name="people">Gets a resource each, by the GUID used in the rows.</param>
         /// <param name="onStep">
@@ -776,6 +776,17 @@ namespace MSOPx.AddIn
             MSProject.PjCalculation calculation = application.Calculation;
             bool completed = false, changed = false;
             var tasks = new Dictionary<int, MSProject.Task>();
+            DateTime projectStart = Convert.ToDateTime((object)_project.ProjectStart);
+
+            // Between the steps Project may save automatically. After that it can undo nothing of the import.
+            void HoldSave(MSProject.Project project, bool saveAs, ref bool cancel)
+            {
+                cancel = true;
+                Log.Write("Import: saving held back");
+            }
+
+            WasSavedMeanwhile = false;
+            application.ProjectBeforeSave += HoldSave;
             application.OpenUndoTransaction(undoLabel);
             try
             {
@@ -831,11 +842,58 @@ namespace MSOPx.AddIn
                 }
 
                 application.CloseUndoTransaction();
-                if (changed && !completed)
+                try
                 {
-                    LoadLedger();
-                    application.EditUndo();
+                    if (changed && !completed)
+                    {
+                        LoadLedger();
+                        UndoImport(undoLabel, projectStart);
+                    }
                 }
+                finally
+                {
+                    application.ProjectBeforeSave -= HoldSave;
+                }
+            }
+        }
+
+        /// <summary>True if the last import could not be undone and was removed from the plan instead.</summary>
+        public bool WasSavedMeanwhile { get; private set; }
+
+        /// <summary>The plan had no tasks before. If it has been saved all the same, Project cannot undo any more.</summary>
+        private void UndoImport(string undoLabel, DateTime projectStart)
+        {
+            MSProject.Application application = _project.Application;
+            try
+            {
+                application.EditUndo();
+                return;
+            }
+            catch (COMException error)
+            {
+                Log.Write(error);
+            }
+
+            WasSavedMeanwhile = true;
+            application.OpenUndoTransaction(undoLabel);
+            try
+            {
+                // From the end, because a summary takes its children along.
+                for (int i = _project.Tasks.Count; i > 0; i--)
+                {
+                    _project.Tasks[i]?.Delete();
+                }
+
+                foreach (Guid resource in _created.Values)
+                {
+                    ResourceOf(resource).Delete();
+                }
+
+                _project.ProjectStart = projectStart;
+            }
+            finally
+            {
+                application.CloseUndoTransaction();
             }
         }
 

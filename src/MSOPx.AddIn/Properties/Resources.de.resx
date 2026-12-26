@@ -1086,6 +1086,9 @@ Option ausschalten?</value>
   <data name="ImportCancelled" xml:space="preserve">
     <value>Abgebrochen. Der Plan ist wieder leer.</value>
   </data>
+  <data name="ImportCancelledSaved" xml:space="preserve">
+    <value>Abgebrochen. Der Plan ist wieder leer, Project hatte ihn aber zwischendurch gespeichert. Speichere ihn erneut, sonst bleibt ein Teil des Imports in der Datei.</value>
+  </data>
   <data name="PeopleHintHere" xml:space="preserve">
     <value>Wähle, wer als Ressource in den Plan kommt. Angelegt wird erst zusammen mit den gewählten Zeilen. Fett gesetzte Namen weichen von OpenProject ab.</value>
   </data>

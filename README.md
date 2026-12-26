@@ -12,7 +12,7 @@ A free add-in for Microsoft Project (Windows desktop) that synchronizes a plan w
 - Nothing is ever deleted in OpenProject
 - User interface in English and German
 
-**Status:** pre-release 0.18.0. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
+**Status:** pre-release 0.18.1. The installer is not signed yet. Tested with Project 2024 and OpenProject 17.1.0.
 
 User guide: [English](docs/QuickGuide.md) · [Deutsch](docs/Kurzanleitung.md)
 

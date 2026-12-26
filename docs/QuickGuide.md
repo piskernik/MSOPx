@@ -55,7 +55,7 @@ MSOPx uses three text fields of each task, `Text28` to `Text30` by default, and 
 2. Click **Get**. MSOPx shows all work packages. Choose what the plan should contain. Parents and children are selected and cleared together.
 3. To use the order of a view in OpenProject, choose it below the table.
 4. To include the assignees, click **Create missing people** and choose them.
-5. Click **Import**. The tasks appear in the plan step by step. **Cancel** removes them again.
+5. Click **Import**. The tasks appear in the plan step by step. **Cancel** removes them again. Project does not save the plan automatically while the import is running.
 6. Save the plan. It holds the links to the work packages.
 
 The import takes over outline, dates, milestones, work, assignee, status, progress and relations of the type "follows". The import changes nothing in OpenProject. A work package gets the "MSP GUID" when you first send a change to it.
