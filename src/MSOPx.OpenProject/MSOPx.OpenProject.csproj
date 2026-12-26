@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <InternalsVisibleTo Include="MSOPx.OpenProject.Tests" />
+    <InternalsVisibleTo Include="SchedulerX.OpenProject" />
   </ItemGroup>
 
   <ItemGroup>
